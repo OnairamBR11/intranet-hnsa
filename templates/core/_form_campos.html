@@ -1,0 +1,15 @@
+{% for field in form.visible_fields %}
+  <div class="field">
+    {% if field.field.widget.input_type != 'checkbox' %}
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+      {{ field }}
+    {% else %}
+      <div class="form-check">
+        {{ field }}
+        <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      </div>
+    {% endif %}
+    {% if field.help_text %}<div class="text-muted" style="font-size:11.5px">{{ field.help_text|safe }}</div>{% endif %}
+    {% for erro in field.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+  </div>
+{% endfor %}

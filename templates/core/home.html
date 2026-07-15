@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-xl px-4 pt-4 pb-4">
+  <div class="row g-4 align-items-start">
+
+    <!-- Coluna principal -->
+    <main class="col-lg-8 d-flex flex-column gap-4">
+
+      <!-- Carrossel de postagens ativas e aprovadas -->
+      {% if postagens %}
+      <div id="carouselPostagens" class="carousel slide intra-carousel" data-bs-ride="carousel" data-bs-interval="6500">
+        <div class="carousel-indicators">
+          {% for postagem in postagens %}
+          <button type="button" data-bs-target="#carouselPostagens" data-bs-slide-to="{{ forloop.counter0 }}"
+                  {% if forloop.first %}class="active" aria-current="true"{% endif %}
+                  aria-label="Postagem {{ forloop.counter }}"></button>
+          {% endfor %}
+        </div>
+        <div class="carousel-inner">
+          {% for postagem in postagens %}
+          <div class="carousel-item {% if forloop.first %}active{% endif %}">
+            <img src="{{ postagem.imagem.url }}" alt="{{ postagem.titulo }}">
+            <div class="carousel-caption">
+              <div class="caption-date">Publicado em {{ postagem.data_publicacao|date:"d/m/Y" }}</div>
+              <h2>{{ postagem.titulo }}</h2>
+              <p>{{ postagem.resumo }}</p>
+              <a href="{% url 'core:postagem_detalhe' postagem.pk %}" class="btn btn-saiba-mais">
+                Saiba mais <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% if postagens|length > 1 %}
+        <button class="carousel-control-prev" type="button" data-bs-target="#carouselPostagens" data-bs-slide="prev">
+          <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+          <span class="visually-hidden">Anterior</span>
+        </button>
+        <button class="carousel-control-next" type="button" data-bs-target="#carouselPostagens" data-bs-slide="next">
+          <span class="carousel-control-next-icon" aria-hidden="true"></span>
+          <span class="visually-hidden">Próximo</span>
+        </button>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="intra-card elev-sm text-center py-5">
+        <i class="bi bi-megaphone" style="font-size:32px;color:var(--color-accent-700)"></i>
+        <h2 class="section-title mb-1">Bem-vindo ao Portal Interno</h2>
+        <p class="empty-note py-0">Nenhuma postagem ativa no momento. Os avisos e comunicados aparecerão aqui.</p>
+      </div>
+      {% endif %}
+
+      <!-- Links de acesso rápido -->
+      <section id="acesso-rapido">
+        <h2 class="section-title">Links de Acesso Rápido</h2>
+        {% if links_rapidos %}
+        <div class="quicklinks-grid">
+          {% for link in links_rapidos %}
+          <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" class="quicklink-card">
+            <span class="quicklink-icon"><i class="bi {{ link.icone }}"></i></span>
+            <span class="quicklink-name">{{ link.nome }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-note">Nenhum link cadastrado ainda.</p>
+        {% endif %}
+      </section>
+
+      <!-- Resumos: atalhos para as páginas dedicadas -->
+      <section>
+        <h2 class="section-title">Portal em Números</h2>
+        <div class="resumo-grid">
+          <a href="{% url 'core:plantoes' %}" class="resumo-card">
+            <i class="bi bi-clock-history"></i>
+            <span class="resumo-numero">{{ resumo.plantoes_agora }}</span>
+            <span class="resumo-rotulo">Em plantão agora</span>
+            <span class="resumo-link">Ver calendário <i class="bi bi-arrow-right"></i></span>
+          </a>
+          <a href="{% url 'core:ramais' %}" class="resumo-card">
+            <i class="bi bi-telephone"></i>
+            <span class="resumo-numero">{{ resumo.ramais }}</span>
+            <span class="resumo-rotulo">Ramais úteis</span>
+            <span class="resumo-link">Buscar ramal <i class="bi bi-arrow-right"></i></span>
+          </a>
+          <a href="{% url 'core:documentos' %}" class="resumo-card">
+            <i class="bi bi-file-earmark-text"></i>
+            <span class="resumo-numero">{{ resumo.documentos }}</span>
+            <span class="resumo-rotulo">Documentos e POPs</span>
+            <span class="resumo-link">Abrir biblioteca <i class="bi bi-arrow-right"></i></span>
+          </a>
+          <a href="{% url 'core:treinamentos' %}" class="resumo-card">
+            <i class="bi bi-play-btn"></i>
+            <span class="resumo-numero">{{ resumo.treinamentos }}</span>
+            <span class="resumo-rotulo">Treinamentos</span>
+            <span class="resumo-link">Assistir <i class="bi bi-arrow-right"></i></span>
+          </a>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Coluna lateral -->
+    <aside class="col-lg-4 d-flex flex-column gap-3">
+
+      <!-- Aniversariantes do mês (dias que ainda não passaram) -->
+      <section id="aniversariantes" class="intra-card elev-sm p-0 overflow-hidden">
+        <div class="intra-card-header">
+          <i class="bi bi-gift"></i>
+          <span>Aniversariantes do Mês</span>
+        </div>
+        <div class="birthday-list">
+          {% for pessoa in aniversariantes %}
+          <div class="birthday-row">
+            <span class="birthday-avatar">{{ pessoa.nome|slice:":1"|upper }}</span>
+            <div class="flex-grow-1" style="min-width:0">
+              <div class="birthday-name">{{ pessoa.nome }}</div>
+              <div class="birthday-dept">{% if pessoa.setor %}{{ pessoa.setor.nome }}{% else %}Sem setor{% endif %}</div>
+            </div>
+            <button type="button" class="btn-parabens" data-colaborador="{{ pessoa.pk }}"
+                    title="Enviar parabéns para {{ pessoa.nome }}">
+              🎉 <span class="parabens-contador">{{ pessoa.parabens_count }}</span>
+            </button>
+            <span class="birthday-day">{{ pessoa.data_nascimento|date:"d" }}</span>
+          </div>
+          {% empty %}
+          <p class="empty-note">Nenhum aniversariante nos próximos dias deste mês.</p>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Chamada para sugestões -->
+      <section class="intra-card elev-sm suggestion-card">
+        <span class="suggestion-icon"><i class="bi bi-lightbulb"></i></span>
+        <div style="font-family:var(--font-heading);font-weight:800;font-size:16px">Tem uma ideia de melhoria?</div>
+        <p class="mb-0" style="font-size:12.5px;opacity:.75">
+          Sua sugestão pode ajudar a melhorar o dia a dia de toda a equipe.
+        </p>
+        <button type="button" class="btn btn-intra-primary w-100 mt-2" data-bs-toggle="modal" data-bs-target="#modalSugestao">
+          Enviar Nova Sugestão <i class="bi bi-send"></i>
+        </button>
+        <a href="{% url 'core:ouvidoria' %}" class="mt-1" style="font-size:12px">
+          Prefere falar com a Ouvidoria anonimamente?
+        </a>
+      </section>
+
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Gamificação: botão de parabéns via Fetch API, sem recarregar a página
+  document.querySelectorAll('.btn-parabens').forEach(function (botao) {
+    botao.addEventListener('click', function () {
+      const id = this.dataset.colaborador;
+      const contador = this.querySelector('.parabens-contador');
+      this.disabled = true;
+      fetch('/api/parabens/' + id + '/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': obterCsrf() },
+      })
+        .then(function (resposta) { return resposta.json(); })
+        .then(function (dados) {
+          contador.textContent = dados.parabens;
+          botao.classList.add('parabens-animado');
+          setTimeout(function () { botao.classList.remove('parabens-animado'); }, 400);
+        })
+        .finally(function () { botao.disabled = false; });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,37 @@
+[
+  {"model": "core.linkrapido", "pk": 1, "fields": {"nome": "Portal RH", "url": "https://rh.exemplo.com.br", "icone": "bi-people", "ordem": 1}},
+  {"model": "core.linkrapido", "pk": 2, "fields": {"nome": "Chamados TI", "url": "https://chamados.exemplo.com.br", "icone": "bi-headset", "ordem": 2}},
+  {"model": "core.linkrapido", "pk": 3, "fields": {"nome": "Webmail", "url": "https://webmail.exemplo.com.br", "icone": "bi-envelope", "ordem": 3}},
+  {"model": "core.linkrapido", "pk": 4, "fields": {"nome": "Escala Médica", "url": "https://escala.exemplo.com.br", "icone": "bi-calendar-week", "ordem": 4}},
+  {"model": "core.linkrapido", "pk": 5, "fields": {"nome": "Financeiro", "url": "https://financeiro.exemplo.com.br", "icone": "bi-wallet2", "ordem": 5}},
+  {"model": "core.linkrapido", "pk": 6, "fields": {"nome": "Biblioteca Médica", "url": "https://biblioteca.exemplo.com.br", "icone": "bi-book", "ordem": 6}},
+  {"model": "core.linkrapido", "pk": 7, "fields": {"nome": "Portal do Paciente", "url": "https://paciente.exemplo.com.br", "icone": "bi-heart-pulse", "ordem": 7}},
+  {"model": "core.linkrapido", "pk": 8, "fields": {"nome": "Manual de Conduta", "url": "https://conduta.exemplo.com.br", "icone": "bi-shield-check", "ordem": 8}},
+
+  {"model": "core.setor", "pk": 1, "fields": {"nome": "Enfermagem — UTI", "horario_funcionamento": "Plantão 24h", "ramal_principal": "1305", "localizacao": "3º Andar", "email_contato": "uti@exemplo.com.br"}},
+  {"model": "core.setor", "pk": 2, "fields": {"nome": "Radiologia", "horario_funcionamento": "Seg a Sáb, 07h às 22h", "ramal_principal": "1210", "localizacao": "1º Andar", "email_contato": "radiologia@exemplo.com.br"}},
+  {"model": "core.setor", "pk": 3, "fields": {"nome": "Recepção — Ambulatório", "horario_funcionamento": "Seg a Sex, 06h às 20h", "ramal_principal": "1000", "localizacao": "Térreo — Balcão Principal", "email_contato": "recepcao@exemplo.com.br"}},
+  {"model": "core.setor", "pk": 4, "fields": {"nome": "Farmácia Hospitalar", "horario_funcionamento": "Plantão 24h", "ramal_principal": "1050", "localizacao": "Térreo — Ala C", "email_contato": "farmacia@exemplo.com.br"}},
+  {"model": "core.setor", "pk": 5, "fields": {"nome": "Centro Cirúrgico", "horario_funcionamento": "Plantão 24h", "ramal_principal": "1410", "localizacao": "2º Andar — Bloco B", "email_contato": "cirurgia@exemplo.com.br"}},
+  {"model": "core.setor", "pk": 6, "fields": {"nome": "TI — Suporte", "horario_funcionamento": "Seg a Sex, 07h às 19h", "ramal_principal": "2050", "localizacao": "4º Andar — Sala 12", "email_contato": "ti@exemplo.com.br"}},
+
+  {"model": "core.ramal", "pk": 1, "fields": {"setor": "Recepção Geral", "nome_contato": "Térreo — Balcão Principal", "numero": "1000"}},
+  {"model": "core.ramal", "pk": 2, "fields": {"setor": "Pronto-Socorro", "nome_contato": "Ala A — Triagem", "numero": "1120"}},
+  {"model": "core.ramal", "pk": 3, "fields": {"setor": "UTI Adulto", "nome_contato": "3º Andar", "numero": "1305"}},
+  {"model": "core.ramal", "pk": 4, "fields": {"setor": "Centro Cirúrgico", "nome_contato": "2º Andar — Bloco B", "numero": "1410"}},
+  {"model": "core.ramal", "pk": 5, "fields": {"setor": "Farmácia Hospitalar", "nome_contato": "Térreo — Ala C", "numero": "1050"}},
+  {"model": "core.ramal", "pk": 6, "fields": {"setor": "Radiologia", "nome_contato": "1º Andar", "numero": "1210"}},
+  {"model": "core.ramal", "pk": 7, "fields": {"setor": "Laboratório", "nome_contato": "1º Andar — Coleta", "numero": "1225"}},
+  {"model": "core.ramal", "pk": 8, "fields": {"setor": "RH — Recursos Humanos", "nome_contato": "4º Andar — Administrativo", "numero": "2001"}},
+  {"model": "core.ramal", "pk": 9, "fields": {"setor": "TI — Suporte Técnico", "nome_contato": "4º Andar — Sala 12", "numero": "2050"}},
+  {"model": "core.ramal", "pk": 10, "fields": {"setor": "Faturamento", "nome_contato": "4º Andar", "numero": "2110"}},
+  {"model": "core.ramal", "pk": 11, "fields": {"setor": "Nutrição e Dietética", "nome_contato": "Subsolo", "numero": "1500"}},
+  {"model": "core.ramal", "pk": 12, "fields": {"setor": "Ouvidoria", "nome_contato": "Térreo — Sala 3", "numero": "1005"}},
+
+  {"model": "core.colaborador", "pk": 1, "fields": {"nome": "Mariana Alves", "data_nascimento": "1990-07-03", "setor": 1}},
+  {"model": "core.colaborador", "pk": 2, "fields": {"nome": "João Pedro Lima", "data_nascimento": "1985-07-07", "setor": 2}},
+  {"model": "core.colaborador", "pk": 3, "fields": {"nome": "Carla Rocha", "data_nascimento": "1993-07-12", "setor": 3}},
+  {"model": "core.colaborador", "pk": 4, "fields": {"nome": "Eduardo Nascimento", "data_nascimento": "1988-07-15", "setor": 4}},
+  {"model": "core.colaborador", "pk": 5, "fields": {"nome": "Fernanda Dias", "data_nascimento": "1995-07-21", "setor": 5}},
+  {"model": "core.colaborador", "pk": 6, "fields": {"nome": "Rafael Torres", "data_nascimento": "1991-07-28", "setor": 6}}
+]

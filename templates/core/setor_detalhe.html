@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ setor.nome }} — Setores — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+
+  <nav aria-label="breadcrumb" class="mb-3" style="font-size:13px">
+    <a href="{% url 'core:setores' %}" style="text-decoration:none">
+      <i class="bi bi-arrow-left"></i> Todos os setores
+    </a>
+  </nav>
+
+  <div class="row g-4 align-items-start">
+    <div class="col-lg-7 d-flex flex-column gap-3">
+
+      <div class="intra-card elev-sm" style="gap:14px">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-diagram-3" style="color:var(--color-accent-700);font-size:22px"></i>
+          <h1 class="section-title mb-0" style="font-size:24px">{{ setor.nome }}</h1>
+        </div>
+        <div class="setor-detalhes">
+          <div class="setor-detalhe-item">
+            <i class="bi bi-person-badge"></i>
+            <div>
+              <div class="setor-detalhe-rotulo">Gestor responsável</div>
+              <div>{% if setor.gestor %}{{ setor.gestor.get_full_name|default:setor.gestor.get_username }}{% else %}Não definido{% endif %}</div>
+            </div>
+          </div>
+          <div class="setor-detalhe-item">
+            <i class="bi bi-clock"></i>
+            <div>
+              <div class="setor-detalhe-rotulo">Horário de funcionamento</div>
+              <div>{{ setor.horario_funcionamento|default:'Não informado' }}</div>
+            </div>
+          </div>
+          <div class="setor-detalhe-item">
+            <i class="bi bi-telephone"></i>
+            <div>
+              <div class="setor-detalhe-rotulo">Ramal principal</div>
+              <div>{% if setor.ramal_principal %}<span class="ramal-numero">{{ setor.ramal_principal }}</span>{% else %}Não informado{% endif %}</div>
+            </div>
+          </div>
+          <div class="setor-detalhe-item">
+            <i class="bi bi-geo-alt"></i>
+            <div>
+              <div class="setor-detalhe-rotulo">Localização</div>
+              <div>{{ setor.localizacao|default:'Não informada' }}</div>
+            </div>
+          </div>
+          <div class="setor-detalhe-item">
+            <i class="bi bi-envelope"></i>
+            <div>
+              <div class="setor-detalhe-rotulo">E-mail de contato</div>
+              <div>{% if setor.email_contato %}<a href="mailto:{{ setor.email_contato }}">{{ setor.email_contato }}</a>{% else %}Não informado{% endif %}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="intra-card elev-sm p-0 overflow-hidden">
+        <div class="intra-card-header">
+          <i class="bi bi-people"></i>
+          <span>Colaboradores do setor ({{ colaboradores|length }})</span>
+        </div>
+        <div class="birthday-list" style="max-height:none">
+          {% for colaborador in colaboradores %}
+          <div class="birthday-row">
+            <span class="birthday-avatar">{{ colaborador.nome|slice:":1"|upper }}</span>
+            <div class="flex-grow-1" style="min-width:0">
+              <div class="birthday-name">{{ colaborador.nome }}</div>
+              <div class="birthday-dept">Aniversário em {{ colaborador.data_nascimento|date:"d/m" }}</div>
+            </div>
+          </div>
+          {% empty %}
+          <p class="empty-note">Nenhum colaborador vinculado a este setor.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+    </div>
+
+    <div class="col-lg-5">
+      <div class="intra-card elev-sm p-0 overflow-hidden">
+        <div class="intra-card-header">
+          <i class="bi bi-camera"></i>
+          <span>Foto da equipe</span>
+        </div>
+        {% if setor.foto_equipe %}
+          <img src="{{ setor.foto_equipe.url }}" alt="Equipe de {{ setor.nome }}" class="w-100" style="display:block">
+        {% else %}
+          <div class="setor-card-placeholder" style="height:260px"><i class="bi bi-people"></i></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

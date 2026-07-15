@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ postagem.titulo }} — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <nav aria-label="breadcrumb" class="mb-3" style="font-size:13px">
+    <a href="{% url 'core:home' %}" style="text-decoration:none">
+      <i class="bi bi-arrow-left"></i> Voltar ao início
+    </a>
+  </nav>
+
+  <article class="postagem-artigo intra-card elev-sm p-0 overflow-hidden mx-auto">
+    <img src="{{ postagem.imagem.url }}" alt="{{ postagem.titulo }}" class="postagem-capa">
+    <div class="postagem-corpo">
+      <div class="caption-date" style="color:var(--color-accent-700)">
+        Publicado em {{ postagem.data_publicacao|date:"d/m/Y H:i" }}
+        {% if postagem.autor %} · por {{ postagem.autor.get_full_name|default:postagem.autor.get_username }}{% endif %}
+      </div>
+      <h1 style="font-size:clamp(24px,3vw,34px);margin:8px 0 12px">{{ postagem.titulo }}</h1>
+      <p class="postagem-resumo">{{ postagem.resumo }}</p>
+      <hr style="border-color:var(--color-divider)">
+      <div class="postagem-conteudo">
+        {% if postagem.conteudo %}
+          {{ postagem.conteudo|linebreaks }}
+        {% else %}
+          <p class="empty-note">Esta postagem não possui conteúdo adicional.</p>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+
+{% block title %}Plantões — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+    <i class="bi bi-calendar-week" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Calendário de Plantões</h1>
+    <span class="badge bg-success">{{ plantoes_agora|length }} em turno agora</span>
+  </div>
+  <p class="text-muted mb-3" style="font-size:13px">
+    Clique em um dia para ver a lista detalhada de profissionais de plantão.
+  </p>
+
+  <div class="row g-4 align-items-start">
+    <div class="col-lg-8">
+      <div class="intra-card elev-sm">
+        <div id="calendario"></div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="intra-card elev-sm p-0 overflow-hidden">
+        <div class="intra-card-header">
+          <i class="bi bi-clock-history"></i>
+          <span>Em turno neste momento</span>
+        </div>
+        <div class="birthday-list">
+          {% for escala in plantoes_agora %}
+          <div class="mural-plantao" style="padding:10px 0">
+            <span class="birthday-avatar" style="width:34px;height:34px;font-size:12px">{{ escala.colaborador.nome|slice:":1"|upper }}</span>
+            <div class="flex-grow-1" style="min-width:0">
+              <div class="mural-nome">{{ escala.colaborador.nome }}</div>
+              <div class="mural-horario">
+                {{ escala.setor.nome }} · {{ escala.data_inicio|date:"H:i" }} às {{ escala.data_fim|date:"H:i" }}
+              </div>
+            </div>
+            <span class="badge bg-success">Em turno</span>
+          </div>
+          {% empty %}
+          <p class="empty-note">Nenhum plantão em andamento agora.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de detalhe do dia -->
+<div class="modal fade" id="modalDia" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalDiaTitulo">Plantões do dia</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body" id="modalDiaCorpo">
+        <p class="empty-note">Carregando...</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales-all.global.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const elemento = document.getElementById('calendario');
+    const modal = new bootstrap.Modal(document.getElementById('modalDia'));
+    const titulo = document.getElementById('modalDiaTitulo');
+    const corpo = document.getElementById('modalDiaCorpo');
+
+    function escapar(texto) {
+      const div = document.createElement('div');
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+
+    function abrirDia(dataISO) {
+      const data = new Date(dataISO + 'T12:00:00');
+      titulo.textContent = 'Plantões de ' + data.toLocaleDateString('pt-BR', {
+        weekday: 'long', day: '2-digit', month: 'long',
+      });
+      corpo.innerHTML = '<p class="empty-note">Carregando...</p>';
+      modal.show();
+      fetch('{% url "core:api_escalas" %}?dia=' + dataISO)
+        .then(function (resposta) { return resposta.json(); })
+        .then(function (dados) {
+          if (!dados.plantoes.length) {
+            corpo.innerHTML = '<p class="empty-note">Nenhum plantão cadastrado neste dia.</p>';
+            return;
+          }
+          corpo.innerHTML = dados.plantoes.map(function (p) {
+            return '<div class="mural-plantao">' +
+              '<span class="birthday-avatar" style="width:34px;height:34px;font-size:12px">' +
+              escapar(p.colaborador.charAt(0).toUpperCase()) + '</span>' +
+              '<div class="flex-grow-1" style="min-width:0">' +
+              '<div class="mural-nome">' + escapar(p.colaborador) + '</div>' +
+              '<div class="mural-horario"><i class="bi bi-clock"></i> ' +
+              escapar(p.setor) + ' · ' + escapar(p.inicio) + ' às ' + escapar(p.fim) + '</div>' +
+              '</div>' +
+              (p.ativa ? '<span class="badge bg-success">Em turno</span>' : '') +
+              '</div>';
+          }).join('');
+        })
+        .catch(function () {
+          corpo.innerHTML = '<p class="empty-note">Não foi possível carregar os plantões.</p>';
+        });
+    }
+
+    const calendario = new FullCalendar.Calendar(elemento, {
+      initialView: 'dayGridMonth',
+      locale: 'pt-br',
+      height: 'auto',
+      headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' },
+      events: '{% url "core:api_escalas" %}',
+      eventColor: 'var(--color-accent)',
+      dayMaxEvents: 3,
+      dateClick: function (info) { abrirDia(info.dateStr.substring(0, 10)); },
+      eventClick: function (info) {
+        info.jsEvent.preventDefault();
+        abrirDia(info.event.startStr.substring(0, 10));
+      },
+    });
+    calendario.render();
+  });
+</script>
+{% endblock %}

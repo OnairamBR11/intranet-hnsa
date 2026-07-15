@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Treinamentos — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <div class="d-flex align-items-center gap-2 mb-1 justify-content-center">
+    <i class="bi bi-play-btn" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Materiais de Treinamento</h1>
+  </div>
+  <p class="text-muted text-center mb-4" style="font-size:13px">
+    Vídeos curtos de capacitação — deslize para ver o próximo.
+  </p>
+
+  {% if treinamentos %}
+  <div class="reels-feed">
+    {% for treinamento in treinamentos %}
+    <article class="reel-card elev-sm">
+      <div class="reel-video-wrap">
+        <video controls preload="metadata" playsinline class="reel-video">
+          <source src="{{ treinamento.arquivo.url }}">
+          Seu navegador não suporta a reprodução deste vídeo.
+        </video>
+      </div>
+      <div class="reel-info">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="reel-titulo">{{ treinamento.titulo }}</span>
+          {% if treinamento.setor %}
+            <span class="badge" style="background:var(--color-accent-700)">{{ treinamento.setor.nome }}</span>
+          {% endif %}
+        </div>
+        <p class="reel-descricao">{{ treinamento.descricao }}</p>
+        <div class="reel-data"><i class="bi bi-calendar3"></i> {{ treinamento.data_publicacao|date:"d/m/Y" }}</div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="intra-card elev-sm text-center py-5 mx-auto" style="max-width:480px">
+    <i class="bi bi-camera-video" style="font-size:32px;color:var(--color-accent-700)"></i>
+    <p class="empty-note py-0">Nenhum treinamento publicado ainda.<br>
+    Os gestores podem enviar vídeos pelo Painel do Gestor.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

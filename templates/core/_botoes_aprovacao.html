@@ -1,0 +1,20 @@
+<div class="d-flex gap-2 flex-shrink-0">
+  <form method="post" action="{% url 'core:aprovacoes_decidir' %}">
+    {% csrf_token %}
+    <input type="hidden" name="tipo" value="{{ tipo }}">
+    <input type="hidden" name="pk" value="{{ pk }}">
+    <input type="hidden" name="decisao" value="APROVADO">
+    <button type="submit" class="btn btn-intra-primary btn-sm">
+      <i class="bi bi-check-lg"></i> Aprovar
+    </button>
+  </form>
+  <form method="post" action="{% url 'core:aprovacoes_decidir' %}">
+    {% csrf_token %}
+    <input type="hidden" name="tipo" value="{{ tipo }}">
+    <input type="hidden" name="pk" value="{{ pk }}">
+    <input type="hidden" name="decisao" value="REPROVADO">
+    <button type="submit" class="btn btn-danger btn-sm">
+      <i class="bi bi-x-lg"></i> Reprovar
+    </button>
+  </form>
+</div>

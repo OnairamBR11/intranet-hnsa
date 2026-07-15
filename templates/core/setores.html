@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}Setores — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-diagram-3" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Setores do Hospital</h1>
+  </div>
+
+  {% if setores %}
+  <div class="setores-grid">
+    {% for setor in setores %}
+    <a href="{% url 'core:setor_detalhe' setor.pk %}" class="setor-card elev-sm">
+      <div class="setor-card-foto">
+        {% if setor.foto_equipe %}
+          <img src="{{ setor.foto_equipe.url }}" alt="Equipe de {{ setor.nome }}">
+        {% else %}
+          <div class="setor-card-placeholder"><i class="bi bi-people"></i></div>
+        {% endif %}
+      </div>
+      <div class="setor-card-body">
+        <div class="setor-card-nome">{{ setor.nome }}</div>
+        <div class="setor-card-info">
+          {% if setor.localizacao %}<span><i class="bi bi-geo-alt"></i>{{ setor.localizacao }}</span>{% endif %}
+          {% if setor.ramal_principal %}<span><i class="bi bi-telephone"></i>Ramal {{ setor.ramal_principal }}</span>{% endif %}
+          <span><i class="bi bi-people"></i>{{ setor.colaboradores.count }} colaborador{{ setor.colaboradores.count|pluralize:"es" }}</span>
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty-note">Nenhum setor cadastrado ainda.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}Documentos — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-file-earmark-text" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Documentos e Protocolos</h1>
+  </div>
+
+  <div class="intra-card elev-sm" style="gap:14px">
+    {% if documentos_por_categoria %}
+    <ul class="nav doc-tabs" role="tablist">
+      {% for categoria, docs in documentos_por_categoria %}
+      <li class="nav-item" role="presentation">
+        <button class="nav-link {% if forloop.first %}active{% endif %}" data-bs-toggle="tab"
+                data-bs-target="#tab-doc-{{ forloop.counter }}" type="button" role="tab">
+          {{ categoria }} <span class="badge text-bg-light ms-1">{{ docs|length }}</span>
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="tab-content">
+      {% for categoria, docs in documentos_por_categoria %}
+      <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" id="tab-doc-{{ forloop.counter }}" role="tabpanel">
+        {% for doc in docs %}
+        <a href="{{ doc.arquivo.url }}" target="_blank" rel="noopener noreferrer" class="doc-item">
+          <i class="bi bi-file-earmark-text"></i>
+          <span class="doc-title">{{ doc.titulo }}</span>
+          <span class="doc-date">Atualizado {{ doc.data_atualizacao|date:"d/m/Y" }}</span>
+          <i class="bi bi-download" style="color:var(--color-accent-700)"></i>
+        </a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty-note">Nenhum documento aprovado publicado ainda.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

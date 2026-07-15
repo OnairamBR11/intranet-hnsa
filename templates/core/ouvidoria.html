@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block title %}Ouvidoria — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-chat-heart" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Ouvidoria</h1>
+  </div>
+
+  <div class="row g-4 align-items-start">
+    <!-- Contatos oficiais -->
+    <div class="col-lg-5 d-flex flex-column gap-3">
+      <div class="intra-card elev-sm" style="gap:14px">
+        <h2 class="gestor-card-title">Canais oficiais</h2>
+        <div class="setor-detalhes">
+          <div class="setor-detalhe-item">
+            <i class="bi bi-telephone"></i>
+            <div>
+              <div class="setor-detalhe-rotulo">Ramal da Ouvidoria</div>
+              <div class="ramal-numero">1005</div>
+            </div>
+          </div>
+          <div class="setor-detalhe-item">
+            <i class="bi bi-geo-alt"></i>
+            <div>
+              <div class="setor-detalhe-rotulo">Atendimento presencial</div>
+              <div>Térreo — Sala 3, Seg a Sex, 08h às 17h</div>
+            </div>
+          </div>
+          <div class="setor-detalhe-item">
+            <i class="bi bi-envelope"></i>
+            <div>
+              <div class="setor-detalhe-rotulo">E-mail</div>
+              <div><a href="mailto:ouvidoria@hnsa.com.br">ouvidoria@hnsa.com.br</a></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="intra-card elev-sm" style="gap:8px;background:var(--color-accent-100)">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-incognito" style="color:var(--color-accent-700);font-size:20px"></i>
+          <strong style="font-family:var(--font-heading)">100% anônimo</strong>
+        </div>
+        <p class="mb-0" style="font-size:12.5px">
+          O formulário ao lado não registra login, nome, IP ou qualquer dado que
+          identifique você. Sua manifestação é lida apenas pela administração.
+        </p>
+      </div>
+    </div>
+
+    <!-- Formulário anônimo -->
+    <div class="col-lg-7">
+      <div class="intra-card elev-sm" style="gap:14px">
+        <h2 class="gestor-card-title">Registrar manifestação anônima</h2>
+        <form method="post" class="d-flex flex-column gap-3">
+          {% csrf_token %}
+          <div class="row g-3">
+            <div class="col-md-4 field">
+              <label for="{{ form.tipologia.id_for_label }}">Tipologia *</label>
+              {{ form.tipologia }}
+              {% for erro in form.tipologia.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4 field">
+              <label for="{{ form.setor_relacionado.id_for_label }}">Setor relacionado</label>
+              {{ form.setor_relacionado }}
+            </div>
+            <div class="col-md-4 field">
+              <label for="{{ form.prioridade.id_for_label }}">Prioridade *</label>
+              {{ form.prioridade }}
+            </div>
+          </div>
+          <div class="field">
+            <label for="{{ form.mensagem.id_for_label }}">Mensagem *</label>
+            {{ form.mensagem }}
+            {% for erro in form.mensagem.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+          </div>
+          <button type="submit" class="btn btn-intra-primary align-self-start">
+            Enviar Anonimamente <i class="bi bi-incognito"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

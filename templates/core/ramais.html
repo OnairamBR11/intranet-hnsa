@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}Ramais — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+    <i class="bi bi-telephone" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Lista de Ramais</h1>
+    <span class="badge bg-danger"><i class="bi bi-exclamation-triangle me-1"></i>Vermelho = urgência</span>
+  </div>
+
+  <div class="intra-card elev-sm" style="gap:14px">
+    <div class="position-relative">
+      <i class="bi bi-funnel position-absolute" style="left:11px;top:50%;transform:translateY(-50%);color:var(--color-neutral-600);font-size:13px"></i>
+      <input id="filtro-ramais" class="input" style="padding-left:34px"
+             placeholder="Filtrar ramal, setor ou contato..." autocomplete="off">
+    </div>
+    <div class="table-responsive">
+      <table class="table table-ramais" id="tabela-ramais">
+        <thead>
+          <tr>
+            <th style="width:40%">Setor</th>
+            <th style="width:40%">Nome / Local</th>
+            <th>Ramal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ramal in ramais %}
+          <tr class="{% if ramal.is_urgencia %}ramal-urgencia{% endif %}">
+            <td>
+              {% if ramal.is_urgencia %}<i class="bi bi-exclamation-triangle-fill me-1"></i>{% endif %}
+              {{ ramal.setor }}
+            </td>
+            <td class="ramal-contato">{{ ramal.nome_contato }}</td>
+            <td class="ramal-numero">{{ ramal.numero }}
+              {% if ramal.is_urgencia %}<span class="badge bg-danger ms-1">URGÊNCIA</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="empty-note d-none" id="ramais-vazio">Nenhum ramal encontrado.</p>
+      {% if not ramais %}
+      <p class="empty-note">Nenhum ramal aprovado cadastrado ainda.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Filtro dinâmico (JS puro) — aceita termo pela URL (?q=) vindo da busca global
+  (function () {
+    const tabela = document.getElementById('tabela-ramais');
+    const vazio = document.getElementById('ramais-vazio');
+    const filtro = document.getElementById('filtro-ramais');
+    if (!tabela || !filtro) return;
+    const linhas = Array.from(tabela.querySelectorAll('tbody tr'));
+
+    function filtrar(termo) {
+      const q = termo.trim().toLowerCase();
+      let visiveis = 0;
+      linhas.forEach(function (linha) {
+        const corresponde = !q || linha.textContent.toLowerCase().includes(q);
+        linha.classList.toggle('d-none', !corresponde);
+        if (corresponde) visiveis++;
+      });
+      if (vazio) vazio.classList.toggle('d-none', visiveis > 0 || linhas.length === 0);
+    }
+
+    filtro.addEventListener('input', function () { filtrar(this.value); });
+
+    const termoUrl = new URLSearchParams(window.location.search).get('q');
+    if (termoUrl) {
+      filtro.value = termoUrl;
+      filtrar(termoUrl);
+    }
+  })();
+</script>
+{% endblock %}
