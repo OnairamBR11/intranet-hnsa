@@ -92,28 +92,3 @@ INTRANET/
 └── requirements.txt
 ```
 
-## Deploy em produção (Docker / EasyPanel)
-
-O projeto inclui um `Dockerfile` pronto: Gunicorn + WhiteNoise (estáticos), migrações
-automáticas no boot e dados persistentes (SQLite + uploads) em `/data` — monte um
-**volume** nesse caminho.
-
-Variáveis de ambiente:
-
-| Variável | Exemplo | Descrição |
-|---|---|---|
-| `DJANGO_SECRET_KEY` | *(chave longa aleatória)* | Obrigatória em produção |
-| `DJANGO_DEBUG` | `False` | Desliga o modo debug |
-| `DJANGO_ALLOWED_HOSTS` | `intranet.seudominio.com.br` | Hosts aceitos (separar por vírgula) |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://intranet.seudominio.com.br` | Necessário para formulários via HTTPS |
-| `DJANGO_DATA_DIR` | `/data` | Já definida no Dockerfile |
-
-Após o primeiro deploy, rode no console do container:
-`python manage.py criar_grupos` e `python manage.py createsuperuser`.
-
-## Observações de produção
-
-- Postagens: qualquer proporção de imagem funciona — o sistema recorta para 1600×600 automaticamente.
-- Vídeos de treinamento: MP4 ou WebM, máximo 50 MB (validado no backend).
-- O portal contém dados de funcionários — se publicado na internet, use HTTPS,
-  senhas fortes e considere restringir o acesso (VPN ou autenticação no proxy).
