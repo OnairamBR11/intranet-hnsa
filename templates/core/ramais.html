@@ -7,7 +7,7 @@
   <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
     <i class="bi bi-telephone" style="color:var(--color-accent-700);font-size:22px"></i>
     <h1 class="section-title mb-0" style="font-size:24px">Lista de Ramais</h1>
-    <span class="badge bg-danger"><i class="bi bi-exclamation-triangle me-1"></i>Vermelho = urgência</span>
+    <span class="badge badge-urgente"><i class="bi bi-exclamation-triangle me-1"></i>Vermelho = urgência</span>
   </div>
 
   <div class="intra-card elev-sm" style="gap:14px">
@@ -34,7 +34,7 @@
             </td>
             <td class="ramal-contato">{{ ramal.nome_contato }}</td>
             <td class="ramal-numero">{{ ramal.numero }}
-              {% if ramal.is_urgencia %}<span class="badge bg-danger ms-1">URGÊNCIA</span>{% endif %}
+              {% if ramal.is_urgencia %}<span class="badge badge-urgente ms-1">URGÊNCIA</span>{% endif %}
             </td>
           </tr>
           {% endfor %}

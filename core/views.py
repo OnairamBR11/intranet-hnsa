@@ -9,7 +9,7 @@ from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import PermissionDenied
-from django.db.models import F
+from django.db.models import Count, F, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,11 +18,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .forms import (ColaboradorForm, CompletarColaboradorForm, DocumentoForm,
-                    EscalaForm, ImportacaoColaboradoresForm, MovimentacaoForm,
-                    OuvidoriaForm, PostagemGestorForm, TreinamentoForm)
-from .models import (Colaborador, Documento, Escala, LinkRapido, Postagem,
-                     Ramal, Setor, SolicitacaoAcessoMV, StatusAprovacao,
-                     Sugestao, Treinamento)
+                    EscalaAutomaticaForm, ImportacaoColaboradoresForm,
+                    MovimentacaoForm, OuvidoriaForm, PostagemGestorForm,
+                    TreinamentoForm)
+from .models import (Colaborador, Documento, Escala, LinkRapido, Notificacao,
+                     PerfilGestor, Postagem, Ramal, Setor, SolicitacaoAcessoMV,
+                     StatusAprovacao, Sugestao, TransferenciaSetor, Treinamento)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -133,6 +134,8 @@ def home(request):
             data_nascimento__month=hoje.month,
             data_nascimento__day__gte=hoje.day,
         ).select_related('setor').order_by('data_nascimento__day'),
+        # Card de pesquisa rápida de ramais na home
+        'ramais': Ramal.objects.filter(status=StatusAprovacao.APROVADO),
         'resumo': {
             'documentos': Documento.objects.filter(
                 status=StatusAprovacao.APROVADO).count(),
@@ -178,11 +181,19 @@ def parabenizar_colaborador(request, pk):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def documentos_pagina(request):
-    aprovados = Documento.objects.filter(status=StatusAprovacao.APROVADO)
+    # Uma única consulta (com join em setor_destino) em vez de até duas
+    # consultas por categoria — os documentos já vêm ordenados por
+    # categoria (Documento.Meta.ordering), então o agrupamento é só Python.
+    aprovados = (Documento.objects
+                 .filter(status=StatusAprovacao.APROVADO)
+                 .select_related('setor_destino'))
+    por_categoria = {}
+    for documento in aprovados:
+        por_categoria.setdefault(documento.categoria, []).append(documento)
     documentos_por_categoria = [
-        (rotulo, aprovados.filter(categoria=valor))
+        (rotulo, por_categoria[valor])
         for valor, rotulo in Documento.Categoria.choices
-        if aprovados.filter(categoria=valor).exists()
+        if valor in por_categoria
     ]
     return render(request, 'core/documentos.html',
                   {'documentos_por_categoria': documentos_por_categoria})
@@ -196,6 +207,7 @@ def ramais_pagina(request):
 def plantoes_pagina(request):
     return render(request, 'core/plantoes.html', {
         'plantoes_agora': _escalas_ativas().order_by('setor__nome'),
+        'categorias_escala': Escala.Categoria.choices,
     })
 
 
@@ -203,8 +215,14 @@ def api_escalas(request):
     """JSON de escalas.
 
     - Sem parâmetros (ou com start/end do FullCalendar): lista de eventos.
-    - Com ?dia=AAAA-MM-DD: detalhe dos plantões daquele dia (para o modal).
+    - Com ?dia=AAAA-MM-DD: detalhe dos plantões daquele dia (painel lateral).
+    - ?categoria=MEDICA|MULTI|ADMIN|TI restringe à categoria de escala informada.
     """
+    categoria = request.GET.get('categoria')
+    base = Escala.objects.all()
+    if categoria in Escala.Categoria.values:
+        base = base.filter(categoria=categoria)
+
     dia = request.GET.get('dia')
     if dia:
         try:
@@ -214,7 +232,7 @@ def api_escalas(request):
         tz = timezone.get_current_timezone()
         inicio_dia = datetime.combine(data, time.min, tzinfo=tz)
         fim_dia = datetime.combine(data, time.max, tzinfo=tz)
-        escalas = (Escala.objects
+        escalas = (base
                    .filter(data_inicio__lte=fim_dia, data_fim__gte=inicio_dia)
                    .select_related('colaborador', 'setor')
                    .order_by('setor__nome', 'data_inicio'))
@@ -227,14 +245,18 @@ def api_escalas(request):
         } for e in escalas]
         return JsonResponse({'dia': dia, 'plantoes': plantoes})
 
-    qs = Escala.objects.select_related('colaborador', 'setor')
+    qs = base.select_related('colaborador', 'setor')
     inicio, fim = request.GET.get('start'), request.GET.get('end')
     try:
         if inicio and fim:
-            qs = qs.filter(
-                data_inicio__lt=datetime.fromisoformat(fim),
-                data_fim__gt=datetime.fromisoformat(inicio),
-            )
+            dt_inicio = datetime.fromisoformat(inicio)
+            dt_fim = datetime.fromisoformat(fim)
+            tz = timezone.get_current_timezone()
+            if timezone.is_naive(dt_inicio):
+                dt_inicio = timezone.make_aware(dt_inicio, tz)
+            if timezone.is_naive(dt_fim):
+                dt_fim = timezone.make_aware(dt_fim, tz)
+            qs = qs.filter(data_inicio__lt=dt_fim, data_fim__gt=dt_inicio)
     except ValueError:
         pass
     eventos = [{
@@ -244,6 +266,11 @@ def api_escalas(request):
         'end': timezone.localtime(e.data_fim).isoformat(),
     } for e in qs]
     return JsonResponse(eventos, safe=False)
+
+
+def sobre(request):
+    """Página institucional: história do hospital e a OSS mantenedora."""
+    return render(request, 'core/sobre.html')
 
 
 def ouvidoria(request):
@@ -286,10 +313,29 @@ def setor_detalhe(request, pk):
 
 
 def treinamentos_lista(request):
+    """Bibliotecas de conteúdo: um card por setor com treinamentos aprovados."""
+    bibliotecas = (
+        Setor.objects
+        .filter(treinamentos__status=StatusAprovacao.APROVADO)
+        .annotate(total_videos=Count(
+            'treinamentos',
+            filter=Q(treinamentos__status=StatusAprovacao.APROVADO),
+        ))
+        .distinct()
+    )
+    return render(request, 'core/treinamentos.html', {'bibliotecas': bibliotecas})
+
+
+def treinamentos_setor(request, pk):
+    """Feed estilo Reels com os vídeos aprovados de um setor específico."""
+    setor = get_object_or_404(Setor, pk=pk)
     treinamentos = (Treinamento.objects
-                    .filter(status=StatusAprovacao.APROVADO)
+                    .filter(status=StatusAprovacao.APROVADO, setor=setor)
                     .select_related('setor'))
-    return render(request, 'core/treinamentos.html', {'treinamentos': treinamentos})
+    return render(request, 'core/treinamentos_setor.html', {
+        'setor': setor,
+        'treinamentos': treinamentos,
+    })
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -315,29 +361,104 @@ MODELOS_APROVACAO = {
 }
 
 
-@superuser_required
+def _transferencias_visiveis(request):
+    """Transferências pendentes que o usuário pode decidir: superusuário vê
+    todas; gestor vê as destinadas ao seu setor."""
+    pendentes = (TransferenciaSetor.objects
+                 .filter(status=TransferenciaSetor.Status.PENDENTE)
+                 .select_related('colaborador', 'setor_origem',
+                                 'setor_destino', 'solicitante'))
+    if request.user.is_superuser:
+        return pendentes
+    perfil = getattr(request.user, 'perfil_gestor', None)
+    if perfil is None:
+        return pendentes.none()
+    return pendentes.filter(setor_destino=perfil.setor)
+
+
+@login_required
 def aprovacoes(request):
-    contexto = {
-        'documentos_pendentes': Documento.objects.filter(
-            status=StatusAprovacao.PENDENTE).select_related('solicitante'),
-        'ramais_pendentes': Ramal.objects.filter(
-            status=StatusAprovacao.PENDENTE).select_related('solicitante'),
-        'treinamentos_pendentes': Treinamento.objects.filter(
-            status=StatusAprovacao.PENDENTE).select_related('solicitante', 'setor'),
-        'postagens_pendentes': Postagem.objects.filter(
-            status=Postagem.Status.PENDENTE).select_related('autor'),
-    }
-    contexto['total_pendentes'] = sum(qs.count() for qs in contexto.values())
+    """Central de aprovações: conteúdo (superusuários) e transferências
+    de setor (superusuários + gestor do setor de destino)."""
+    if not (request.user.is_superuser or eh_gestor(request.user)):
+        raise PermissionDenied('Acesso restrito a gestores e administradores.')
+
+    contexto = {'transferencias_pendentes': _transferencias_visiveis(request)}
+    if request.user.is_superuser:
+        contexto.update({
+            'documentos_pendentes': Documento.objects.filter(
+                status=StatusAprovacao.PENDENTE).select_related('solicitante'),
+            'ramais_pendentes': Ramal.objects.filter(
+                status=StatusAprovacao.PENDENTE).select_related('solicitante'),
+            'treinamentos_pendentes': Treinamento.objects.filter(
+                status=StatusAprovacao.PENDENTE).select_related('solicitante', 'setor'),
+            'postagens_pendentes': Postagem.objects.filter(
+                status=Postagem.Status.PENDENTE).select_related('autor'),
+        })
+    # len() em vez de .count(): força a avaliação e preenche o cache do
+    # queryset, que o template reaproveita ao iterar cada lista logo
+    # depois — evita uma consulta COUNT redundante para cada uma.
+    contexto['total_pendentes'] = sum(
+        len(qs) for chave, qs in contexto.items() if chave != 'total_pendentes'
+    )
     return render(request, 'core/aprovacoes.html', contexto)
 
 
-@superuser_required
+def _decidir_transferencia(request, decisao):
+    transferencia = get_object_or_404(
+        TransferenciaSetor.objects.select_related('colaborador', 'setor_destino'),
+        pk=request.POST.get('pk'), status=TransferenciaSetor.Status.PENDENTE,
+    )
+    perfil = getattr(request.user, 'perfil_gestor', None)
+    pode_decidir = request.user.is_superuser or (
+        perfil is not None and perfil.setor_id == transferencia.setor_destino_id
+    )
+    if not pode_decidir:
+        raise PermissionDenied('Apenas o gestor do setor de destino pode decidir.')
+
+    colaborador = transferencia.colaborador
+    if decisao == 'APROVADO':
+        transferencia.status = TransferenciaSetor.Status.ACEITO
+        colaborador.setor = transferencia.setor_destino
+        colaborador.save(update_fields=['setor'])
+        resultado = 'aceita'
+        icone = '✅'
+    else:
+        transferencia.status = TransferenciaSetor.Status.RECUSADO
+        resultado = 'recusada'
+        icone = '❌'
+    transferencia.save(update_fields=['status'])
+
+    if transferencia.solicitante:
+        Notificacao.objects.create(
+            destinatario=transferencia.solicitante,
+            mensagem=(f'{icone} Transferência de "{colaborador.nome}" para '
+                      f'"{transferencia.setor_destino}" foi {resultado}.'),
+        )
+    messages.success(
+        request,
+        f'Transferência de "{colaborador.nome}" {resultado}.',
+    )
+    return redirect('core:aprovacoes')
+
+
+@login_required
 @require_POST
 def aprovacoes_decidir(request):
     tipo = request.POST.get('tipo')
     decisao = request.POST.get('decisao')
+    if decisao not in ('APROVADO', 'REPROVADO'):
+        messages.error(request, 'Solicitação de aprovação inválida.')
+        return redirect('core:aprovacoes')
+
+    if tipo == 'transferencia':
+        return _decidir_transferencia(request, decisao)
+
+    # Conteúdo (documentos, ramais, treinamentos, postagens): só superusuários
+    if not request.user.is_superuser:
+        raise PermissionDenied('Acesso restrito a administradores.')
     modelo = MODELOS_APROVACAO.get(tipo)
-    if not modelo or decisao not in ('APROVADO', 'REPROVADO'):
+    if not modelo:
         messages.error(request, 'Solicitação de aprovação inválida.')
         return redirect('core:aprovacoes')
 
@@ -362,7 +483,7 @@ def _forms_gestor(setor_gestor):
     return {
         'form_colaborador': ColaboradorForm(setor_gestor=setor_gestor),
         'form_movimentacao': MovimentacaoForm(setor_gestor=setor_gestor),
-        'form_escala': EscalaForm(setor_gestor=setor_gestor),
+        'form_escala': EscalaAutomaticaForm(setor_gestor=setor_gestor),
         'form_postagem': PostagemGestorForm(),
         'form_documento': DocumentoForm(),
         'form_treinamento': TreinamentoForm(),
@@ -396,7 +517,7 @@ def gestor_painel(request, forms_com_erro=None, aba_ativa=None):
         'setor_gestor': escopo,
         'colaboradores_escopo': colaboradores,
         'colaboradores_incompletos': colaboradores.filter(
-            data_nascimento__isnull=True),
+            Q(data_nascimento__isnull=True) | Q(cargo='')),
         'form_completar': CompletarColaboradorForm(),
         'escalas_futuras': escalas.select_related('colaborador', 'setor')[:10],
         'postagens_pendentes': Postagem.objects.filter(
@@ -458,13 +579,36 @@ def gestor_movimentar_funcionario(request):
     form = MovimentacaoForm(request.POST, setor_gestor=escopo)
     if form.is_valid():
         colaborador = form.cleaned_data['colaborador']
-        origem = colaborador.setor
-        colaborador.setor = form.cleaned_data['setor']
-        colaborador.save(update_fields=['setor'])
+        destino = form.cleaned_data['setor']
+        # O setor NÃO muda agora: cria-se uma solicitação pendente que o
+        # gestor do setor de destino precisa aceitar.
+        transferencia = TransferenciaSetor.objects.create(
+            colaborador=colaborador,
+            setor_origem=colaborador.setor,
+            setor_destino=destino,
+            solicitante=request.user,
+        )
+        gestores_destino = set(
+            perfil.user for perfil in
+            PerfilGestor.objects.filter(setor=destino).select_related('user')
+        )
+        if destino.gestor:
+            gestores_destino.add(destino.gestor)
+        gestores_destino.discard(request.user)
+        mensagem_notificacao = (
+            f'🔁 Transferência solicitada: "{colaborador.nome}" '
+            f'({colaborador.setor or "sem setor"} → {destino}). '
+            'Avalie na tela de Aprovações.'
+        )
+        Notificacao.objects.bulk_create([
+            Notificacao(destinatario=gestor_destino, mensagem=mensagem_notificacao)
+            for gestor_destino in gestores_destino
+        ])
         messages.success(
             request,
-            f'"{colaborador.nome}" movido de "{origem or "sem setor"}" '
-            f'para "{colaborador.setor}".',
+            f'Solicitação de transferência de "{colaborador.nome}" para '
+            f'"{destino}" registrada. O gestor do setor de destino foi '
+            'notificado e precisa aceitar para efetivar a mudança.',
         )
         return redirect('core:gestor')
     return gestor_painel(request, {'form_movimentacao': form}, 'movimentacao')
@@ -474,11 +618,18 @@ def gestor_movimentar_funcionario(request):
 @require_POST
 def gestor_criar_escala(request):
     escopo = _exigir_escopo(request)
-    form = EscalaForm(request.POST, setor_gestor=escopo)
+    form = EscalaAutomaticaForm(request.POST, setor_gestor=escopo)
     if form.is_valid():
-        escala = form.save()
-        messages.success(request, f'Escala criada: {escala}.')
-        return redirect('core:gestor')
+        escalas = form.gerar_escalas()
+        Escala.objects.bulk_create(escalas)
+        rotulo_tipo = dict(EscalaAutomaticaForm.TIPOS)[form.cleaned_data['tipo']]
+        messages.success(
+            request,
+            f'Escala {rotulo_tipo} criada para '
+            f'"{form.cleaned_data["colaborador"]}": {len(escalas)} plantão(ões) '
+            f'gerado(s) automaticamente.',
+        )
+        return redirect(f"{reverse('core:gestor')}?aba=escalas")
     return gestor_painel(request, {'form_escala': form}, 'escalas')
 
 
@@ -540,7 +691,7 @@ def gestor_enviar_treinamento(request):
 # Importação em lote de colaboradores (CSV/XLSX)
 # ─────────────────────────────────────────────────────────────────────────────
 
-CABECALHO_IMPORTACAO = ['nome', 'data_nascimento', 'setor']
+CABECALHO_IMPORTACAO = ['nome', 'data_nascimento', 'setor', 'cargo']
 
 
 def _interpretar_data(valor):
@@ -560,14 +711,16 @@ def _interpretar_data(valor):
 
 
 def _linhas_da_planilha(arquivo):
-    """Gera listas [nome, data_nascimento, setor] a partir de CSV ou XLSX."""
+    """Gera listas [nome, data_nascimento, setor, cargo] a partir de CSV/XLSX."""
+    colunas = len(CABECALHO_IMPORTACAO)
     nome = arquivo.name.lower()
     if nome.endswith('.xlsx'):
         import openpyxl
         pasta = openpyxl.load_workbook(arquivo, read_only=True, data_only=True)
         try:
             for linha in pasta.active.iter_rows(min_row=2, values_only=True):
-                yield list(linha[:3]) + [None] * (3 - len(linha[:3]))
+                valores = list(linha[:colunas])
+                yield valores + [None] * (colunas - len(valores))
         finally:
             pasta.close()
     else:
@@ -578,8 +731,8 @@ def _linhas_da_planilha(arquivo):
         next(leitor, None)  # cabeçalho
         for linha in leitor:
             if any(str(c).strip() for c in linha):
-                linha = [c.strip() for c in linha[:3]]
-                yield linha + [None] * (3 - len(linha))
+                valores = [c.strip() for c in linha[:colunas]]
+                yield valores + [None] * (colunas - len(valores))
 
 
 @gestor_required
@@ -593,6 +746,7 @@ def gestor_template_importacao(request):
     aba.column_dimensions['A'].width = 40
     aba.column_dimensions['B'].width = 20
     aba.column_dimensions['C'].width = 30
+    aba.column_dimensions['D'].width = 30
     resposta = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     )
@@ -611,13 +765,14 @@ def gestor_importar_colaboradores(request):
 
     criados = incompletos = ignorados = 0
     try:
-        for nome, nascimento, setor_nome in _linhas_da_planilha(
+        for nome, nascimento, setor_nome, cargo in _linhas_da_planilha(
                 form.cleaned_data['arquivo']):
             nome = str(nome).strip() if nome else ''
             if not nome:
                 ignorados += 1
                 continue
             data_nascimento = _interpretar_data(nascimento)
+            cargo = str(cargo).strip() if cargo else ''
             if escopo is not None:
                 setor = escopo  # gestor: sempre o próprio setor
             else:
@@ -626,10 +781,11 @@ def gestor_importar_colaboradores(request):
                     setor = Setor.objects.filter(
                         nome__iexact=str(setor_nome).strip()).first()
             Colaborador.objects.create(
-                nome=nome, data_nascimento=data_nascimento, setor=setor,
+                nome=nome, data_nascimento=data_nascimento,
+                setor=setor, cargo=cargo,
             )
             criados += 1
-            if data_nascimento is None or setor is None:
+            if data_nascimento is None or setor is None or not cargo:
                 incompletos += 1
     except Exception:
         messages.error(
@@ -655,10 +811,11 @@ def gestor_completar_colaborador(request, pk):
     form = CompletarColaboradorForm(request.POST)
     if form.is_valid():
         colaborador.data_nascimento = form.cleaned_data['data_nascimento']
+        colaborador.cargo = form.cleaned_data['cargo']
         if colaborador.setor_id is None and escopo is not None:
             colaborador.setor = escopo
         colaborador.save()
         messages.success(request, f'Cadastro de "{colaborador.nome}" completado.')
     else:
-        messages.error(request, 'Informe uma data de nascimento válida.')
+        messages.error(request, 'Informe uma data de nascimento e um cargo válidos.')
     return redirect(f"{reverse('core:gestor')}?aba=importacao")

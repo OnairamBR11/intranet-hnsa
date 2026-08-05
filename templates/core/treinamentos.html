@@ -4,35 +4,35 @@
 
 {% block content %}
 <div class="container-xl px-4 py-4">
-  <div class="d-flex align-items-center gap-2 mb-1 justify-content-center">
-    <i class="bi bi-play-btn" style="color:var(--color-accent-700);font-size:22px"></i>
-    <h1 class="section-title mb-0" style="font-size:24px">Materiais de Treinamento</h1>
+  <div class="d-flex align-items-center gap-2 mb-1">
+    <i class="bi bi-collection-play" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Bibliotecas de Treinamento</h1>
   </div>
-  <p class="text-muted text-center mb-4" style="font-size:13px">
-    Vídeos curtos de capacitação — deslize para ver o próximo.
+  <p class="text-muted mb-4" style="font-size:13px">
+    Escolha um setor para assistir aos vídeos de capacitação daquela área.
   </p>
 
-  {% if treinamentos %}
-  <div class="reels-feed">
-    {% for treinamento in treinamentos %}
-    <article class="reel-card elev-sm">
-      <div class="reel-video-wrap">
-        <video controls preload="metadata" playsinline class="reel-video">
-          <source src="{{ treinamento.arquivo.url }}">
-          Seu navegador não suporta a reprodução deste vídeo.
-        </video>
+  {% if bibliotecas %}
+  <div class="bibliotecas-grid">
+    {% for setor in bibliotecas %}
+    <a href="{% url 'core:treinamentos_setor' setor.pk %}" class="biblioteca-card elev-sm">
+      <div class="biblioteca-thumb">
+        {% if setor.thumbnail %}
+          <img src="{{ setor.thumbnail.url }}" alt="Treinamentos de {{ setor.nome }}" loading="lazy">
+        {% elif setor.foto_equipe %}
+          <img src="{{ setor.foto_equipe.url }}" alt="Treinamentos de {{ setor.nome }}" loading="lazy">
+        {% else %}
+          <div class="biblioteca-thumb-placeholder"><i class="bi bi-play-circle"></i></div>
+        {% endif %}
+        <span class="biblioteca-contador">
+          <i class="bi bi-camera-video"></i> {{ setor.total_videos }} vídeo{{ setor.total_videos|pluralize }}
+        </span>
       </div>
-      <div class="reel-info">
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-          <span class="reel-titulo">{{ treinamento.titulo }}</span>
-          {% if treinamento.setor %}
-            <span class="badge" style="background:var(--color-accent-700)">{{ treinamento.setor.nome }}</span>
-          {% endif %}
-        </div>
-        <p class="reel-descricao">{{ treinamento.descricao }}</p>
-        <div class="reel-data"><i class="bi bi-calendar3"></i> {{ treinamento.data_publicacao|date:"d/m/Y" }}</div>
+      <div class="biblioteca-nome">
+        {{ setor.nome }}
+        <i class="bi bi-arrow-right"></i>
       </div>
-    </article>
+    </a>
     {% endfor %}
   </div>
   {% else %}

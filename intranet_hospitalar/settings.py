@@ -144,7 +144,12 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+    # Nomes de arquivo com hash (ex.: style.a1b2c3.css) permitem que o
+    # WhiteNoise sirva os estáticos com cache de longo prazo (immutable) —
+    # cada novo deploy gera hashes novos, então o navegador nunca serve uma
+    # versão antiga em cache. Bom ganho para estações do hospital que
+    # acessam a intranet diariamente.
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
 }
 
 # Arquivos enviados pelo admin (imagens do carrossel, PDFs, vídeos)

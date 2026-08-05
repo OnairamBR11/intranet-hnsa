@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Treinamentos — {{ setor.nome }} — Intranet HNSA{% endblock %}
+
+{% block content %}
+{% if treinamentos %}
+<!-- Feed em tela cheia com rolagem por encaixe (scroll snap), estilo Reels -->
+<div class="reels-viewport">
+  {% for treinamento in treinamentos %}
+  <section class="reel-slide">
+    <article class="reel-card">
+      {% if forloop.first %}
+      <div class="reel-topo">
+        <a href="{% url 'core:treinamentos' %}"><i class="bi bi-arrow-left"></i> Bibliotecas</a>
+        <span>{{ setor.nome }}</span>
+      </div>
+      {% endif %}
+      <div class="reel-video-wrap">
+        <video controls preload="metadata" playsinline class="reel-video">
+          <source src="{{ treinamento.arquivo.url }}">
+          Seu navegador não suporta a reprodução deste vídeo.
+        </video>
+      </div>
+      <div class="reel-info">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="reel-titulo">{{ treinamento.titulo }}</span>
+          <span class="badge" style="background:var(--color-accent-700)">{{ setor.nome }}</span>
+        </div>
+        <p class="reel-descricao">{{ treinamento.descricao }}</p>
+        <div class="reel-data">
+          <i class="bi bi-calendar3"></i> {{ treinamento.data_publicacao|date:"d/m/Y" }}
+          {% if not forloop.last %}
+          <span class="reel-dica"><i class="bi bi-chevron-double-down"></i> deslize para o próximo</span>
+          {% else %}
+          <span class="reel-dica"><a href="{% url 'core:treinamentos' %}" style="color:inherit"><i class="bi bi-arrow-left"></i> voltar às bibliotecas</a></span>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="container-xl px-4 py-5">
+  <div class="intra-card elev-sm text-center py-5 mx-auto" style="max-width:480px">
+    <i class="bi bi-camera-video" style="font-size:32px;color:var(--color-accent-700)"></i>
+    <p class="empty-note py-0">Nenhum vídeo aprovado nesta biblioteca ainda.</p>
+    <a href="{% url 'core:treinamentos' %}" class="btn btn-intra-secondary mx-auto">
+      <i class="bi bi-arrow-left"></i> Voltar às bibliotecas
+    </a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

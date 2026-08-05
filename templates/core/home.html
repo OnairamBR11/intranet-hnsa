@@ -72,7 +72,7 @@
       <section>
         <h2 class="section-title">Portal em Números</h2>
         <div class="resumo-grid">
-          <a href="{% url 'core:plantoes' %}" class="resumo-card">
+          <a href="{% url 'core:plantoes' %}" class="resumo-card resumo-teal">
             <i class="bi bi-clock-history"></i>
             <span class="resumo-numero">{{ resumo.plantoes_agora }}</span>
             <span class="resumo-rotulo">Em plantão agora</span>
@@ -84,13 +84,13 @@
             <span class="resumo-rotulo">Ramais úteis</span>
             <span class="resumo-link">Buscar ramal <i class="bi bi-arrow-right"></i></span>
           </a>
-          <a href="{% url 'core:documentos' %}" class="resumo-card">
+          <a href="{% url 'core:documentos' %}" class="resumo-card resumo-orange">
             <i class="bi bi-file-earmark-text"></i>
             <span class="resumo-numero">{{ resumo.documentos }}</span>
             <span class="resumo-rotulo">Documentos e POPs</span>
             <span class="resumo-link">Abrir biblioteca <i class="bi bi-arrow-right"></i></span>
           </a>
-          <a href="{% url 'core:treinamentos' %}" class="resumo-card">
+          <a href="{% url 'core:treinamentos' %}" class="resumo-card resumo-green">
             <i class="bi bi-play-btn"></i>
             <span class="resumo-numero">{{ resumo.treinamentos }}</span>
             <span class="resumo-rotulo">Treinamentos</span>
@@ -130,6 +130,40 @@
         </div>
       </section>
 
+      <!-- Pesquisa rápida de ramais -->
+      <section class="intra-card elev-sm p-0 overflow-hidden">
+        <div class="intra-card-header">
+          <i class="bi bi-telephone"></i>
+          <span>Pesquisa de Ramais</span>
+        </div>
+        <div class="d-flex flex-column gap-2 p-3 pb-2">
+          <div class="position-relative">
+            <i class="bi bi-search position-absolute" style="left:11px;top:50%;transform:translateY(-50%);color:var(--color-neutral-600);font-size:13px"></i>
+            <input id="filtro-ramais-home" class="input" style="padding-left:34px"
+                   placeholder="Digite o setor, contato ou número..." autocomplete="off">
+          </div>
+          <div class="ramais-home-lista" id="lista-ramais-home">
+            {% for ramal in ramais %}
+            <div class="ramal-home-item {% if ramal.is_urgencia %}ramal-home-urgencia{% endif %}">
+              <div class="flex-grow-1" style="min-width:0">
+                <div class="mural-nome">
+                  {% if ramal.is_urgencia %}<i class="bi bi-exclamation-triangle-fill me-1"></i>{% endif %}{{ ramal.setor }}
+                </div>
+                <div class="mural-horario">{{ ramal.nome_contato }}</div>
+              </div>
+              <span class="ramal-numero">{{ ramal.numero }}</span>
+            </div>
+            {% empty %}
+            <p class="empty-note">Nenhum ramal cadastrado.</p>
+            {% endfor %}
+            <p class="empty-note d-none" id="ramais-home-vazio">Nenhum ramal encontrado.</p>
+          </div>
+        </div>
+        <a href="{% url 'core:ramais' %}" class="btn btn-intra-secondary m-3 mt-0">
+          Ver lista completa <i class="bi bi-arrow-right"></i>
+        </a>
+      </section>
+
       <!-- Chamada para sugestões -->
       <section class="intra-card elev-sm suggestion-card">
         <span class="suggestion-icon"><i class="bi bi-lightbulb"></i></span>
@@ -152,6 +186,25 @@
 
 {% block scripts %}
 <script>
+  // Pesquisa rápida de ramais: filtra a lista instantaneamente ao digitar
+  (function () {
+    const filtro = document.getElementById('filtro-ramais-home');
+    const lista = document.getElementById('lista-ramais-home');
+    const vazio = document.getElementById('ramais-home-vazio');
+    if (!filtro || !lista) return;
+    const itens = Array.from(lista.querySelectorAll('.ramal-home-item'));
+    filtro.addEventListener('input', function () {
+      const q = this.value.trim().toLowerCase();
+      let visiveis = 0;
+      itens.forEach(function (item) {
+        const corresponde = !q || item.textContent.toLowerCase().includes(q);
+        item.classList.toggle('d-none', !corresponde);
+        if (corresponde) visiveis++;
+      });
+      if (vazio) vazio.classList.toggle('d-none', visiveis > 0 || itens.length === 0);
+    });
+  })();
+
   // Gamificação: botão de parabéns via Fetch API, sem recarregar a página
   document.querySelectorAll('.btn-parabens').forEach(function (botao) {
     botao.addEventListener('click', function () {

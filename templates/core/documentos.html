@@ -10,13 +10,18 @@
   </div>
 
   <div class="intra-card elev-sm" style="gap:14px">
+    <div class="position-relative">
+      <i class="bi bi-search position-absolute" style="left:11px;top:50%;transform:translateY(-50%);color:var(--color-neutral-600);font-size:13px"></i>
+      <input type="text" id="busca-documentos" class="input" style="padding-left:34px"
+             placeholder="Pesquisar documento pelo título..." autocomplete="off">
+    </div>
     {% if documentos_por_categoria %}
     <ul class="nav doc-tabs" role="tablist">
       {% for categoria, docs in documentos_por_categoria %}
       <li class="nav-item" role="presentation">
         <button class="nav-link {% if forloop.first %}active{% endif %}" data-bs-toggle="tab"
                 data-bs-target="#tab-doc-{{ forloop.counter }}" type="button" role="tab">
-          {{ categoria }} <span class="badge text-bg-light ms-1">{{ docs|length }}</span>
+          {{ categoria }} <span class="badge badge-neutro ms-1">{{ docs|length }}</span>
         </button>
       </li>
       {% endfor %}
@@ -27,7 +32,14 @@
         {% for doc in docs %}
         <a href="{{ doc.arquivo.url }}" target="_blank" rel="noopener noreferrer" class="doc-item">
           <i class="bi bi-file-earmark-text"></i>
-          <span class="doc-title">{{ doc.titulo }}</span>
+          <span class="doc-title">
+            {{ doc.titulo }}
+            {% if doc.setor_destino %}
+              <span class="badge badge-setor-doc">{{ doc.setor_destino.nome }}</span>
+            {% else %}
+              <span class="badge badge-geral-doc">GERAL</span>
+            {% endif %}
+          </span>
           <span class="doc-date">Atualizado {{ doc.data_atualizacao|date:"d/m/Y" }}</span>
           <i class="bi bi-download" style="color:var(--color-accent-700)"></i>
         </a>
@@ -35,9 +47,34 @@
       </div>
       {% endfor %}
     </div>
+    <p class="empty-note d-none" id="documentos-vazio">Nenhum documento corresponde à pesquisa.</p>
     {% else %}
     <p class="empty-note">Nenhum documento aprovado publicado ainda.</p>
     {% endif %}
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Busca de documentos: filtra pelo título, em todas as abas, enquanto digita
+  (function () {
+    const busca = document.getElementById('busca-documentos');
+    const vazio = document.getElementById('documentos-vazio');
+    if (!busca) return;
+    const itens = Array.from(document.querySelectorAll('.doc-item'));
+
+    busca.addEventListener('input', function () {
+      const q = this.value.trim().toLowerCase();
+      let visiveis = 0;
+      itens.forEach(function (item) {
+        const titulo = item.querySelector('.doc-title').textContent.toLowerCase();
+        const corresponde = !q || titulo.includes(q);
+        item.classList.toggle('d-none', !corresponde);
+        if (corresponde) visiveis++;
+      });
+      if (vazio) vazio.classList.toggle('d-none', visiveis > 0);
+    });
+  })();
+</script>
 {% endblock %}

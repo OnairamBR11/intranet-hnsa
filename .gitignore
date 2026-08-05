@@ -6,3 +6,14 @@ media/
 venv/
 .env
 staticfiles/
+
+# Configuração local de ferramentas de desenvolvimento (não faz parte da aplicação)
+.claude/
+.codex/
+.agents/
+.impeccable/
+graphify-out/
+plans/
+skills-lock.json
+DESIGN.md
+PRODUCT.md

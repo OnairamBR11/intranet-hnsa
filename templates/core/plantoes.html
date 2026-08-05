@@ -7,11 +7,25 @@
   <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
     <i class="bi bi-calendar-week" style="color:var(--color-accent-700);font-size:22px"></i>
     <h1 class="section-title mb-0" style="font-size:24px">Calendário de Plantões</h1>
-    <span class="badge bg-success">{{ plantoes_agora|length }} em turno agora</span>
+    <span class="badge badge-ativo">{{ plantoes_agora|length }} em turno agora</span>
   </div>
-  <p class="text-muted mb-3" style="font-size:13px">
-    Clique em um dia para ver a lista detalhada de profissionais de plantão.
+  <p class="text-muted mb-2" style="font-size:13px">
+    Os pontos <span class="ponto-plantao" style="display:inline-block;vertical-align:middle"></span>
+    indicam dias com plantão. Clique em um dia para ver os profissionais ao lado.
   </p>
+
+  <!-- Abas: uma por categoria de escala cadastrada — nunca se misturam no calendário -->
+  <ul class="nav doc-tabs mb-3" role="tablist">
+    {% for valor, rotulo in categorias_escala %}
+    <li class="nav-item">
+      <button type="button"
+              class="nav-link aba-cat-{{ valor|lower }} {% if valor == 'MULTI' %}active{% endif %}"
+              data-categoria="{{ valor }}">
+        <i class="bi {% if valor == 'MEDICA' %}bi-heart-pulse{% elif valor == 'MULTI' %}bi-people{% elif valor == 'ADMIN' %}bi-briefcase{% elif valor == 'TI' %}bi-hdd-network{% else %}bi-calendar-week{% endif %} me-1"></i>Ver {{ rotulo }}
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
 
   <div class="row g-4 align-items-start">
     <div class="col-lg-8">
@@ -20,42 +34,14 @@
       </div>
     </div>
     <div class="col-lg-4">
-      <div class="intra-card elev-sm p-0 overflow-hidden">
+      <div class="intra-card elev-sm p-0 overflow-hidden" id="painel-dia-card">
         <div class="intra-card-header">
-          <i class="bi bi-clock-history"></i>
-          <span>Em turno neste momento</span>
+          <i class="bi bi-people"></i>
+          <span>Profissionais em Turno: <span id="painel-dia-data">—</span></span>
         </div>
-        <div class="birthday-list">
-          {% for escala in plantoes_agora %}
-          <div class="mural-plantao" style="padding:10px 0">
-            <span class="birthday-avatar" style="width:34px;height:34px;font-size:12px">{{ escala.colaborador.nome|slice:":1"|upper }}</span>
-            <div class="flex-grow-1" style="min-width:0">
-              <div class="mural-nome">{{ escala.colaborador.nome }}</div>
-              <div class="mural-horario">
-                {{ escala.setor.nome }} · {{ escala.data_inicio|date:"H:i" }} às {{ escala.data_fim|date:"H:i" }}
-              </div>
-            </div>
-            <span class="badge bg-success">Em turno</span>
-          </div>
-          {% empty %}
-          <p class="empty-note">Nenhum plantão em andamento agora.</p>
-          {% endfor %}
+        <div class="birthday-list" id="painel-dia" style="max-height:420px">
+          <p class="empty-note">Selecione um dia no calendário.</p>
         </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Modal de detalhe do dia -->
-<div class="modal fade" id="modalDia" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="modalDiaTitulo">Plantões do dia</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-      </div>
-      <div class="modal-body" id="modalDiaCorpo">
-        <p class="empty-note">Carregando...</p>
       </div>
     </div>
   </div>
@@ -68,9 +54,11 @@
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     const elemento = document.getElementById('calendario');
-    const modal = new bootstrap.Modal(document.getElementById('modalDia'));
-    const titulo = document.getElementById('modalDiaTitulo');
-    const corpo = document.getElementById('modalDiaCorpo');
+    const painel = document.getElementById('painel-dia');
+    const painelData = document.getElementById('painel-dia-data');
+    const API = '{% url "core:api_escalas" %}';
+    let categoriaAtual = 'MULTI';
+    let diaAtual = null;
 
     function escapar(texto) {
       const div = document.createElement('div');
@@ -78,22 +66,25 @@
       return div.innerHTML;
     }
 
-    function abrirDia(dataISO) {
+    // Atualiza a div lateral com os plantões do dia clicado (sem modal)
+    function selecionarDia(dataISO) {
+      diaAtual = dataISO;
       const data = new Date(dataISO + 'T12:00:00');
-      titulo.textContent = 'Plantões de ' + data.toLocaleDateString('pt-BR', {
-        weekday: 'long', day: '2-digit', month: 'long',
+      painelData.textContent = data.toLocaleDateString('pt-BR', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
       });
-      corpo.innerHTML = '<p class="empty-note">Carregando...</p>';
-      modal.show();
-      fetch('{% url "core:api_escalas" %}?dia=' + dataISO)
+      painel.classList.add('painel-carregando');
+      painel.innerHTML = '<p class="empty-note">Carregando...</p>';
+      fetch(API + '?dia=' + dataISO + '&categoria=' + categoriaAtual)
         .then(function (resposta) { return resposta.json(); })
         .then(function (dados) {
           if (!dados.plantoes.length) {
-            corpo.innerHTML = '<p class="empty-note">Nenhum plantão cadastrado neste dia.</p>';
+            painel.innerHTML = '<p class="empty-note">Nenhum plantão cadastrado neste dia.</p>';
+            painel.classList.remove('painel-carregando');
             return;
           }
-          corpo.innerHTML = dados.plantoes.map(function (p) {
-            return '<div class="mural-plantao">' +
+          painel.innerHTML = dados.plantoes.map(function (p) {
+            return '<div class="mural-plantao" style="padding:10px 14px">' +
               '<span class="birthday-avatar" style="width:34px;height:34px;font-size:12px">' +
               escapar(p.colaborador.charAt(0).toUpperCase()) + '</span>' +
               '<div class="flex-grow-1" style="min-width:0">' +
@@ -101,30 +92,79 @@
               '<div class="mural-horario"><i class="bi bi-clock"></i> ' +
               escapar(p.setor) + ' · ' + escapar(p.inicio) + ' às ' + escapar(p.fim) + '</div>' +
               '</div>' +
-              (p.ativa ? '<span class="badge bg-success">Em turno</span>' : '') +
+              (p.ativa ? '<span class="badge badge-ativo">Em turno</span>' : '') +
               '</div>';
           }).join('');
+          painel.classList.remove('painel-carregando');
         })
         .catch(function () {
-          corpo.innerHTML = '<p class="empty-note">Não foi possível carregar os plantões.</p>';
+          painel.innerHTML = '<p class="empty-note">Não foi possível carregar os plantões.</p>';
+          painel.classList.remove('painel-carregando');
         });
+
+      // Destaque visual do dia selecionado
+      document.querySelectorAll('.fc-daygrid-day.dia-selecionado')
+        .forEach(function (c) { c.classList.remove('dia-selecionado'); });
+      const celula = document.querySelector('.fc-daygrid-day[data-date="' + dataISO + '"]');
+      if (celula) celula.classList.add('dia-selecionado');
     }
 
     const calendario = new FullCalendar.Calendar(elemento, {
       initialView: 'dayGridMonth',
       locale: 'pt-br',
       height: 'auto',
-      headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' },
-      events: '{% url "core:api_escalas" %}',
-      eventColor: 'var(--color-accent)',
-      dayMaxEvents: 3,
-      dateClick: function (info) { abrirDia(info.dateStr.substring(0, 10)); },
+      headerToolbar: { left: 'prev,next today', center: 'title', right: '' },
+      // Agrega as escalas por dia: o calendário mostra apenas um ponto
+      // sutil por dia com plantão (a lista detalhada fica no painel lateral)
+      events: function (info, sucesso, falha) {
+        fetch(API + '?start=' + encodeURIComponent(info.startStr) +
+              '&end=' + encodeURIComponent(info.endStr) +
+              '&categoria=' + categoriaAtual)
+          .then(function (r) { return r.json(); })
+          .then(function (eventos) {
+            const dias = Array.from(new Set(
+              eventos.map(function (e) { return e.start.substring(0, 10); })
+            ));
+            sucesso(dias.map(function (dia) {
+              return { start: dia, allDay: true, title: '' };
+            }));
+          })
+          .catch(falha);
+      },
+      eventContent: function () { return { html: '<span class="ponto-plantao"></span>' }; },
+      eventClassNames: 'evento-ponto',
+      dateClick: function (info) { selecionarDia(info.dateStr.substring(0, 10)); },
       eventClick: function (info) {
         info.jsEvent.preventDefault();
-        abrirDia(info.event.startStr.substring(0, 10));
+        selecionarDia(info.event.startStr.substring(0, 10));
       },
     });
     calendario.render();
+
+    // Alternância entre as categorias de escala — recolore o ponto do
+    // calendário para a cor de marca da categoria selecionada
+    function aplicarCorDaCategoria() {
+      Array.from(elemento.classList)
+        .filter(function (c) { return c.indexOf('calendario-cat-') === 0; })
+        .forEach(function (c) { elemento.classList.remove(c); });
+      elemento.classList.add('calendario-cat-' + categoriaAtual.toLowerCase());
+    }
+    document.querySelectorAll('[data-categoria]').forEach(function (aba) {
+      aba.addEventListener('click', function () {
+        if (this.dataset.categoria === categoriaAtual) return;
+        categoriaAtual = this.dataset.categoria;
+        document.querySelectorAll('[data-categoria]').forEach(function (a) {
+          a.classList.toggle('active', a.dataset.categoria === categoriaAtual);
+        });
+        aplicarCorDaCategoria();
+        calendario.refetchEvents();
+        if (diaAtual) selecionarDia(diaAtual);
+      });
+    });
+    aplicarCorDaCategoria();
+
+    // Ao abrir, já mostra os plantões de hoje
+    selecionarDia(new Date().toISOString().substring(0, 10));
   });
 </script>
 {% endblock %}

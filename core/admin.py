@@ -2,7 +2,8 @@ from django.contrib import admin
 
 from .models import (Colaborador, Documento, Escala, LinkRapido,
                      MensagemOuvidoria, Notificacao, PerfilGestor, Postagem,
-                     Ramal, Setor, SolicitacaoAcessoMV, Sugestao, Treinamento)
+                     Ramal, Setor, SolicitacaoAcessoMV, Sugestao,
+                     TransferenciaSetor, Treinamento)
 
 admin.site.site_header = 'Intranet — Hospital Nossa Senhora de Aparecida'
 admin.site.site_title = 'Intranet HNSA'
@@ -40,10 +41,19 @@ class SetorAdmin(admin.ModelAdmin):
 
 @admin.register(Colaborador)
 class ColaboradorAdmin(admin.ModelAdmin):
-    list_display = ('nome', 'data_nascimento', 'setor')
-    list_filter = ('setor',)
-    search_fields = ('nome', 'setor__nome')
+    list_display = ('nome', 'cargo', 'data_nascimento', 'setor')
+    list_filter = ('setor', 'cargo')
+    search_fields = ('nome', 'cargo', 'setor__nome')
     autocomplete_fields = ('setor',)
+
+
+@admin.register(TransferenciaSetor)
+class TransferenciaSetorAdmin(admin.ModelAdmin):
+    list_display = ('colaborador', 'setor_origem', 'setor_destino',
+                    'solicitante', 'data_solicitacao', 'status')
+    list_filter = ('status', 'setor_destino', 'data_solicitacao')
+    search_fields = ('colaborador__nome',)
+    date_hierarchy = 'data_solicitacao'
 
 
 @admin.register(SolicitacaoAcessoMV)
@@ -64,8 +74,9 @@ class SolicitacaoAcessoMVAdmin(admin.ModelAdmin):
 
 @admin.register(Escala)
 class EscalaAdmin(admin.ModelAdmin):
-    list_display = ('colaborador', 'setor', 'data_inicio', 'data_fim', 'em_andamento')
-    list_filter = ('setor', 'data_inicio')
+    list_display = ('colaborador', 'setor', 'categoria', 'data_inicio',
+                    'data_fim', 'em_andamento')
+    list_filter = ('categoria', 'setor', 'data_inicio')
     search_fields = ('colaborador__nome', 'setor__nome')
     autocomplete_fields = ('colaborador', 'setor')
     date_hierarchy = 'data_inicio'
@@ -98,8 +109,9 @@ class RamalAdmin(admin.ModelAdmin):
 
 @admin.register(Documento)
 class DocumentoAdmin(admin.ModelAdmin):
-    list_display = ('titulo', 'categoria', 'solicitante', 'data_atualizacao', 'status')
-    list_filter = ('status', 'categoria', 'data_atualizacao')
+    list_display = ('titulo', 'categoria', 'setor_destino', 'solicitante',
+                    'data_atualizacao', 'status')
+    list_filter = ('status', 'categoria', 'setor_destino', 'data_atualizacao')
     search_fields = ('titulo',)
     list_editable = ('status',)
 

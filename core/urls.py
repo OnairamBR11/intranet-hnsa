@@ -17,10 +17,12 @@ urlpatterns = [
     path('setores/', views.setores_lista, name='setores'),
     path('setores/<int:pk>/', views.setor_detalhe, name='setor_detalhe'),
     path('treinamentos/', views.treinamentos_lista, name='treinamentos'),
+    path('treinamentos/<int:pk>/', views.treinamentos_setor, name='treinamentos_setor'),
     path('documentos/', views.documentos_pagina, name='documentos'),
     path('ramais/', views.ramais_pagina, name='ramais'),
     path('plantoes/', views.plantoes_pagina, name='plantoes'),
     path('ouvidoria/', views.ouvidoria, name='ouvidoria'),
+    path('sobre/', views.sobre, name='sobre'),
 
     # APIs (JSON)
     path('api/escalas/', views.api_escalas, name='api_escalas'),

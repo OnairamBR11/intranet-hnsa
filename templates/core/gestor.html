@@ -25,7 +25,7 @@
         <i class="bi bi-diagram-3 me-1"></i>Setor: {{ setor_gestor.nome }}
       </span>
     {% else %}
-      <span class="badge text-bg-dark">Superusuário — todos os setores</span>
+      <span class="badge badge-neutro">Superusuário — todos os setores</span>
     {% endif %}
     {% if acessos_mv_pendentes %}
       <span class="badge" style="background:var(--color-accent-700)">
@@ -36,7 +36,7 @@
 
   <ul class="nav doc-tabs mb-3" role="tablist">
     <li class="nav-item"><button class="nav-link {% if aba_ativa == 'funcionarios' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-funcionarios" type="button" role="tab"><i class="bi bi-person-plus me-1"></i>Cadastrar Funcionário</button></li>
-    <li class="nav-item"><button class="nav-link {% if aba_ativa == 'importacao' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-importacao" type="button" role="tab"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Importar em Lote{% if colaboradores_incompletos %} <span class="badge text-bg-warning">{{ colaboradores_incompletos|length }}</span>{% endif %}</button></li>
+    <li class="nav-item"><button class="nav-link {% if aba_ativa == 'importacao' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-importacao" type="button" role="tab"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Importar em Lote{% if colaboradores_incompletos %} <span class="badge badge-pendente">{{ colaboradores_incompletos|length }}</span>{% endif %}</button></li>
     <li class="nav-item"><button class="nav-link {% if aba_ativa == 'movimentacao' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-movimentacao" type="button" role="tab"><i class="bi bi-arrow-left-right me-1"></i>Movimentar</button></li>
     <li class="nav-item"><button class="nav-link {% if aba_ativa == 'escalas' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-escalas" type="button" role="tab"><i class="bi bi-calendar-week me-1"></i>Escalas</button></li>
     <li class="nav-item"><button class="nav-link {% if aba_ativa == 'postagens' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-postagens" type="button" role="tab"><i class="bi bi-megaphone me-1"></i>Postagens</button></li>
@@ -53,17 +53,22 @@
         <form method="post" action="{% url 'core:gestor_cadastrar_funcionario' %}" class="d-flex flex-column gap-3">
           {% csrf_token %}
           <div class="row g-3">
-            <div class="col-md-5 field">
+            <div class="col-md-4 field">
               <label for="{{ form_colaborador.nome.id_for_label }}">Nome *</label>
               {{ form_colaborador.nome }}
               {% for erro in form_colaborador.nome.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
             </div>
             <div class="col-md-3 field">
-              <label for="{{ form_colaborador.data_nascimento.id_for_label }}">Data de nascimento *</label>
+              <label for="{{ form_colaborador.cargo.id_for_label }}">Cargo *</label>
+              {{ form_colaborador.cargo }}
+              {% for erro in form_colaborador.cargo.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+            </div>
+            <div class="col-md-2 field">
+              <label for="{{ form_colaborador.data_nascimento.id_for_label }}">Nascimento *</label>
               {{ form_colaborador.data_nascimento }}
               {% for erro in form_colaborador.data_nascimento.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
             </div>
-            <div class="col-md-4 field">
+            <div class="col-md-3 field">
               <label for="{{ form_colaborador.setor.id_for_label }}">Setor *</label>
               {{ form_colaborador.setor }}
               {% for erro in form_colaborador.setor.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
@@ -80,7 +85,7 @@
             </div>
           </div>
 
-          <div id="campos-mv" class="campos-mv {% if not form_colaborador.requer_acesso_mv.value %}d-none{% endif %}">
+          <div id="campos-mv" class="campos-mv colapsavel {% if not form_colaborador.requer_acesso_mv.value %}colapsavel-oculto{% endif %}">
             <div class="row g-3">
               <div class="col-md-6 field">
                 <label for="{{ form_colaborador.nome_completo.id_for_label }}">Nome completo *</label>
@@ -163,27 +168,30 @@
             <h2 class="gestor-card-title">
               Cadastros incompletos
               {% if colaboradores_incompletos %}
-                <span class="badge text-bg-warning">{{ colaboradores_incompletos|length }}</span>
+                <span class="badge badge-pendente">{{ colaboradores_incompletos|length }}</span>
               {% endif %}
             </h2>
             {% if colaboradores_incompletos %}
             <div class="table-responsive">
               <table class="table table-ramais">
                 <thead>
-                  <tr><th>Nome</th><th>Setor</th><th>Data de nascimento</th><th></th></tr>
+                  <tr><th>Nome</th><th>Setor</th><th>Dados faltantes</th></tr>
                 </thead>
                 <tbody>
                   {% for colaborador in colaboradores_incompletos %}
                   <tr class="linha-incompleta">
                     <td>
-                      <i class="bi bi-exclamation-triangle-fill me-1" style="color:#b58900"></i>
+                      <i class="bi bi-exclamation-triangle-fill me-1" style="color:var(--color-pendente-text)"></i>
                       {{ colaborador.nome }}
                     </td>
                     <td>{% if colaborador.setor %}{{ colaborador.setor.nome }}{% else %}<em>sem setor</em>{% endif %}</td>
-                    <td colspan="2">
-                      <form method="post" action="{% url 'core:gestor_completar_colaborador' colaborador.pk %}" class="d-flex gap-2 align-items-center">
+                    <td>
+                      <form method="post" action="{% url 'core:gestor_completar_colaborador' colaborador.pk %}" class="d-flex gap-2 align-items-center flex-wrap">
                         {% csrf_token %}
-                        <input type="date" name="data_nascimento" class="input" style="max-width:170px" required>
+                        <input type="date" name="data_nascimento" class="input" style="max-width:160px"
+                               value="{{ colaborador.data_nascimento|date:'Y-m-d' }}" required>
+                        <input type="text" name="cargo" class="input" style="max-width:170px"
+                               placeholder="Cargo" value="{{ colaborador.cargo }}" required>
                         <button type="submit" class="btn btn-intra-primary btn-sm">Salvar</button>
                       </form>
                     </td>
@@ -203,12 +211,17 @@
     <!-- Movimentação -->
     <div class="tab-pane fade {% if aba_ativa == 'movimentacao' %}show active{% endif %}" id="aba-movimentacao" role="tabpanel">
       <div class="intra-card elev-sm gestor-card">
-        <h2 class="gestor-card-title">Movimentar funcionário entre setores</h2>
+        <h2 class="gestor-card-title">Solicitar transferência de setor</h2>
+        <p class="text-muted mb-0" style="font-size:12.5px">
+          A mudança <strong>não é imediata</strong>: o gestor do setor de destino
+          recebe uma notificação e precisa aceitar a solicitação na tela de
+          Aprovações para o funcionário ser transferido.
+        </p>
         <form method="post" action="{% url 'core:gestor_movimentar' %}" class="d-flex flex-column gap-3">
           {% csrf_token %}
           {% include 'core/_form_campos.html' with form=form_movimentacao %}
           <button type="submit" class="btn btn-intra-primary align-self-start">
-            Confirmar Movimentação <i class="bi bi-arrow-left-right"></i>
+            Solicitar Transferência <i class="bi bi-arrow-left-right"></i>
           </button>
         </form>
       </div>
@@ -220,11 +233,73 @@
         <div class="col-lg-6">
           <div class="intra-card elev-sm gestor-card h-100">
             <h2 class="gestor-card-title">Criar escala de trabalho</h2>
+            <p class="text-muted mb-0" style="font-size:12.5px">
+              Escalas 12x36 e 12x60 são geradas automaticamente para o mês inteiro.
+              Para plantonistas, use "Sob demanda" e escolha os dias.
+            </p>
             <form method="post" action="{% url 'core:gestor_criar_escala' %}" class="d-flex flex-column gap-3">
               {% csrf_token %}
-              {% include 'core/_form_campos.html' with form=form_escala %}
+              <div class="row g-3">
+                <div class="col-md-6 field">
+                  <label for="{{ form_escala.colaborador.id_for_label }}">Funcionário *</label>
+                  {{ form_escala.colaborador }}
+                  {% for erro in form_escala.colaborador.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+                </div>
+                <div class="col-md-6 field">
+                  <label for="{{ form_escala.setor.id_for_label }}">Setor do plantão *</label>
+                  {{ form_escala.setor }}
+                  {% for erro in form_escala.setor.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4 field">
+                  <label for="{{ form_escala.categoria.id_for_label }}">Categoria *</label>
+                  {{ form_escala.categoria }}
+                  {% for erro in form_escala.categoria.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4 field">
+                  <label for="{{ form_escala.tipo.id_for_label }}">Tipo de escala *</label>
+                  {{ form_escala.tipo }}
+                  {% for erro in form_escala.tipo.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4 field">
+                  <label for="{{ form_escala.turno.id_for_label }}">Turno *</label>
+                  {{ form_escala.turno }}
+                  {% for erro in form_escala.turno.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+                </div>
+              </div>
+
+              <!-- Campos dos ciclos 12x36 / 12x60 -->
+              <div id="grupo-ciclo" class="row g-3 colapsavel">
+                <div class="col-md-6 field">
+                  <label for="{{ form_escala.data_inicial.id_for_label }}">Data inicial (1º plantão) *</label>
+                  {{ form_escala.data_inicial }}
+                  {% for erro in form_escala.data_inicial.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+                </div>
+                <div class="col-md-6 field">
+                  <label for="{{ form_escala.mes_referencia.id_for_label }}">Mês/Ano da escala *</label>
+                  {{ form_escala.mes_referencia }}
+                  <div class="text-muted" style="font-size:11.5px">{{ form_escala.mes_referencia.help_text }}</div>
+                  {% for erro in form_escala.mes_referencia.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+                </div>
+              </div>
+
+              <!-- Campos do modo sob demanda -->
+              <div id="grupo-demanda" class="colapsavel colapsavel-oculto">
+                <div class="field">
+                  <label>Dias de plantão *</label>
+                  <div class="d-flex gap-2 align-items-center flex-wrap">
+                    <input type="date" id="demanda-data" class="input" style="max-width:180px">
+                    <button type="button" id="demanda-adicionar" class="btn btn-intra-secondary btn-sm">
+                      <i class="bi bi-plus-lg"></i> Adicionar dia
+                    </button>
+                  </div>
+                  <div id="demanda-chips" class="d-flex gap-2 flex-wrap mt-2"></div>
+                  {{ form_escala.datas_especificas }}
+                  {% for erro in form_escala.datas_especificas.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
+                </div>
+              </div>
+
               <button type="submit" class="btn btn-intra-primary align-self-start">
-                Criar Escala <i class="bi bi-calendar-plus"></i>
+                Gerar Escala <i class="bi bi-calendar-plus"></i>
               </button>
             </form>
           </div>
@@ -235,13 +310,16 @@
             {% for escala in escalas_futuras %}
               <div class="mural-plantao">
                 <div class="flex-grow-1" style="min-width:0">
-                  <div class="mural-nome">{{ escala.colaborador.nome }} — {{ escala.setor.nome }}</div>
+                  <div class="mural-nome">
+                    {{ escala.colaborador.nome }} — {{ escala.setor.nome }}
+                    <span class="badge badge-cat-{{ escala.categoria|lower }}">{{ escala.get_categoria_display }}</span>
+                  </div>
                   <div class="mural-horario">
                     <i class="bi bi-clock"></i>
                     {{ escala.data_inicio|date:"d/m H:i" }} às {{ escala.data_fim|date:"d/m H:i" }}
                   </div>
                 </div>
-                {% if escala.ativa %}<span class="badge bg-success">Em turno</span>{% endif %}
+                {% if escala.ativa %}<span class="badge badge-ativo">Em turno</span>{% endif %}
               </div>
             {% empty %}
               <p class="empty-note">Nenhuma escala futura cadastrada.</p>
@@ -280,7 +358,7 @@
                   <div class="mural-nome">{{ postagem.titulo }}</div>
                   <div class="mural-horario">{{ postagem.autor|default:'—' }} · {{ postagem.data_publicacao|date:"d/m/Y" }}</div>
                 </div>
-                <span class="badge text-bg-warning">Pendente</span>
+                <span class="badge badge-pendente">Pendente</span>
               </div>
             {% empty %}
               <p class="empty-note">Nenhuma postagem aguardando aprovação.</p>
@@ -330,13 +408,65 @@
 
 {% block scripts %}
 <script>
+  // Escala inteligente: alterna entre os campos de ciclo (12x36/12x60)
+  // e a seleção múltipla de dias (sob demanda)
+  (function () {
+    const tipo = document.getElementById('{{ form_escala.tipo.id_for_label }}');
+    const grupoCiclo = document.getElementById('grupo-ciclo');
+    const grupoDemanda = document.getElementById('grupo-demanda');
+    const inputData = document.getElementById('demanda-data');
+    const botaoAdicionar = document.getElementById('demanda-adicionar');
+    const chips = document.getElementById('demanda-chips');
+    const escondido = document.getElementById('{{ form_escala.datas_especificas.id_for_label }}');
+    if (!tipo || !grupoCiclo || !grupoDemanda) return;
+
+    let datas = (escondido.value || '').split(',').map(function (d) { return d.trim(); }).filter(Boolean);
+
+    function desenharChips() {
+      escondido.value = datas.join(',');
+      chips.innerHTML = '';
+      datas.forEach(function (dia) {
+        const chip = document.createElement('span');
+        chip.className = 'chip-data';
+        const partes = dia.split('-');
+        chip.innerHTML = partes[2] + '/' + partes[1] + '/' + partes[0] +
+          ' <i class="bi bi-x-lg" role="button" aria-label="Remover"></i>';
+        chip.querySelector('i').addEventListener('click', function () {
+          datas = datas.filter(function (d) { return d !== dia; });
+          desenharChips();
+        });
+        chips.appendChild(chip);
+      });
+    }
+
+    function alternar() {
+      const demanda = tipo.value === 'DEMANDA';
+      grupoDemanda.classList.toggle('colapsavel-oculto', !demanda);
+      grupoCiclo.classList.toggle('colapsavel-oculto', demanda);
+    }
+
+    botaoAdicionar.addEventListener('click', function () {
+      const valor = inputData.value;
+      if (valor && !datas.includes(valor)) {
+        datas.push(valor);
+        datas.sort();
+        desenharChips();
+      }
+      inputData.value = '';
+    });
+
+    tipo.addEventListener('change', alternar);
+    alternar();
+    desenharChips();
+  })();
+
   // Exibe/oculta os campos exigidos pelo acesso ao sistema MV
   (function () {
     const checkbox = document.getElementById('{{ form_colaborador.requer_acesso_mv.id_for_label }}');
     const campos = document.getElementById('campos-mv');
     if (!checkbox || !campos) return;
     checkbox.addEventListener('change', function () {
-      campos.classList.toggle('d-none', !this.checked);
+      campos.classList.toggle('colapsavel-oculto', !this.checked);
     });
   })();
 </script>

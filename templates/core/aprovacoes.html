@@ -19,6 +19,46 @@
 
   <div class="d-flex flex-column gap-4">
 
+    {% if transferencias_pendentes %}
+    <div class="intra-card elev-sm" style="gap:10px">
+      <h2 class="gestor-card-title"><i class="bi bi-arrow-left-right me-1"></i>Transferências de Setor ({{ transferencias_pendentes|length }})</h2>
+      {% for item in transferencias_pendentes %}
+      <div class="aprovacao-item">
+        <div class="flex-grow-1" style="min-width:0">
+          <div class="mural-nome">
+            {{ item.colaborador.nome }}
+            {% if item.colaborador.cargo %}<span class="badge badge-neutro">{{ item.colaborador.cargo }}</span>{% endif %}
+          </div>
+          <div class="mural-horario">
+            {{ item.setor_origem|default:'Sem setor' }} <i class="bi bi-arrow-right"></i> <strong>{{ item.setor_destino }}</strong>
+            · Solicitado por {{ item.solicitante|default:'—' }} em {{ item.data_solicitacao|date:"d/m/Y H:i" }}
+          </div>
+        </div>
+        <div class="d-flex gap-2 flex-shrink-0">
+          <form method="post" action="{% url 'core:aprovacoes_decidir' %}">
+            {% csrf_token %}
+            <input type="hidden" name="tipo" value="transferencia">
+            <input type="hidden" name="pk" value="{{ item.pk }}">
+            <input type="hidden" name="decisao" value="APROVADO">
+            <button type="submit" class="btn btn-intra-primary btn-sm">
+              <i class="bi bi-check-lg"></i> Aceitar
+            </button>
+          </form>
+          <form method="post" action="{% url 'core:aprovacoes_decidir' %}">
+            {% csrf_token %}
+            <input type="hidden" name="tipo" value="transferencia">
+            <input type="hidden" name="pk" value="{{ item.pk }}">
+            <input type="hidden" name="decisao" value="REPROVADO">
+            <button type="submit" class="btn btn-danger btn-sm">
+              <i class="bi bi-x-lg"></i> Recusar
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     {% if postagens_pendentes %}
     <div class="intra-card elev-sm" style="gap:10px">
       <h2 class="gestor-card-title"><i class="bi bi-megaphone me-1"></i>Postagens ({{ postagens_pendentes|length }})</h2>
@@ -44,7 +84,7 @@
       {% for item in documentos_pendentes %}
       <div class="aprovacao-item">
         <div class="flex-grow-1" style="min-width:0">
-          <div class="mural-nome">{{ item.titulo }} <span class="badge text-bg-light">{{ item.get_categoria_display }}</span></div>
+          <div class="mural-nome">{{ item.titulo }} <span class="badge badge-neutro">{{ item.get_categoria_display }}</span></div>
           <div class="mural-horario">
             Enviado por {{ item.solicitante|default:'—' }}
             · <a href="{{ item.arquivo.url }}" target="_blank" rel="noopener">abrir arquivo</a>
@@ -64,7 +104,7 @@
         <div class="flex-grow-1" style="min-width:0">
           <div class="mural-nome">
             {{ item.setor }} — <span class="ramal-numero">{{ item.numero }}</span>
-            {% if item.is_urgencia %}<span class="badge bg-danger">URGÊNCIA</span>{% endif %}
+            {% if item.is_urgencia %}<span class="badge badge-urgente">URGÊNCIA</span>{% endif %}
           </div>
           <div class="mural-horario">{{ item.nome_contato }} · Enviado por {{ item.solicitante|default:'—' }}</div>
         </div>
@@ -81,7 +121,7 @@
       <div class="aprovacao-item">
         <div class="flex-grow-1" style="min-width:0">
           <div class="mural-nome">{{ item.titulo }}
-            {% if item.setor %}<span class="badge text-bg-light">{{ item.setor.nome }}</span>{% endif %}
+            {% if item.setor %}<span class="badge badge-neutro">{{ item.setor.nome }}</span>{% endif %}
           </div>
           <div class="mural-horario">
             Enviado por {{ item.solicitante|default:'—' }}

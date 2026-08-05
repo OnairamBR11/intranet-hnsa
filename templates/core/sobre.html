@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+
+{% block title %}Sobre o Hospital — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+
+  <!-- Abertura -->
+  <div class="sobre-hero intra-card elev-sm mb-4">
+    <div class="sobre-hero-texto">
+      <div class="caption-date" style="color:var(--color-accent-700)">Institucional</div>
+      <h1 style="font-size:clamp(26px,3.5vw,38px);margin:6px 0 10px">Hospital Nossa Senhora de Aparecida</h1>
+      <p style="font-size:15.5px;max-width:60ch;margin:0">
+        Cuidando de vidas com humanização, técnica e compromisso com a comunidade.
+        Conheça nossa história e a organização que mantém este hospital em movimento.
+      </p>
+    </div>
+    <div class="sobre-hero-imagem">
+      <div class="sobre-img-placeholder">
+        <i class="bi bi-hospital"></i>
+        <span>Foto da fachada do hospital</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 align-items-start">
+    <!-- História -->
+    <div class="col-lg-7 d-flex flex-column gap-4">
+      <article class="intra-card elev-sm sobre-artigo">
+        <h2 class="section-title" style="font-size:22px"><i class="bi bi-book me-2" style="color:var(--color-accent-700)"></i>Nossa História</h2>
+        <p>
+          Fundado com a missão de acolher e cuidar, o Hospital Nossa Senhora de
+          Aparecida nasceu do esforço conjunto da comunidade e de profissionais
+          dedicados à saúde. Desde o início, o compromisso foi o mesmo: oferecer
+          atendimento humanizado sem abrir mão da técnica e da segurança do
+          paciente.
+        </p>
+        <p>
+          Ao longo dos anos, o hospital ampliou suas alas, modernizou o centro
+          cirúrgico e consolidou o atendimento de urgência e emergência como
+          referência para a região. Esse crescimento acompanhou a própria
+          comunidade que o hospital atende, sempre com o cuidado com as pessoas
+          como ponto de partida.
+        </p>
+        <div class="sobre-img-placeholder sobre-img-media">
+          <i class="bi bi-images"></i>
+          <span>Linha do tempo / acervo histórico</span>
+        </div>
+        <p>
+          Hoje, a equipe multiprofissional do hospital atua de forma integrada —
+          da recepção à alta — para que cada paciente seja tratado com a
+          dignidade que merece.
+        </p>
+      </article>
+
+      <article class="intra-card elev-sm sobre-artigo">
+        <h2 class="section-title" style="font-size:22px"><i class="bi bi-heart-pulse me-2" style="color:var(--color-accent-700)"></i>Missão, Visão e Valores</h2>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <h3 style="font-size:15px" class="mb-1">Missão</h3>
+            <p style="font-size:13.5px" class="mb-0">Promover saúde com excelência e humanização.</p>
+          </div>
+          <div class="col-md-4">
+            <h3 style="font-size:15px" class="mb-1">Visão</h3>
+            <p style="font-size:13.5px" class="mb-0">Ser referência regional em cuidado integral.</p>
+          </div>
+          <div class="col-md-4">
+            <h3 style="font-size:15px" class="mb-1">Valores</h3>
+            <p style="font-size:13.5px" class="mb-0">Ética, acolhimento, segurança do paciente e melhoria contínua.</p>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <!-- OSS -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
+      <article class="intra-card elev-sm sobre-artigo">
+        <h2 class="section-title" style="font-size:22px"><i class="bi bi-building me-2" style="color:var(--color-accent-700)"></i>OSS Hospital Tricentenário</h2>
+        <div class="sobre-img-placeholder sobre-img-media">
+          <i class="bi bi-building"></i>
+          <span>Logo / sede da OSS</span>
+        </div>
+        <p>
+          A Organização Social de Saúde <strong>Hospital Tricentenário</strong> é
+          a entidade gestora responsável pela administração desta unidade, unindo
+          gestão profissional e vocação pública a serviço da comunidade.
+        </p>
+        <p>
+          Com foco em resultados assistenciais e transparência, a OSS coordena
+          investimentos, contratos de gestão e programas de qualidade que
+          sustentam o dia a dia do hospital.
+        </p>
+        <ul style="font-size:13.5px;margin:0;padding-left:18px">
+          <li>Gestão de contratos e metas assistenciais</li>
+          <li>Programas de qualidade e segurança do paciente</li>
+          <li>Capacitação continuada das equipes</li>
+          <li>Prestação de contas e transparência</li>
+        </ul>
+      </article>
+
+      <article class="intra-card elev-sm sobre-artigo" style="background:var(--color-accent-100)">
+        <h2 class="section-title" style="font-size:18px"><i class="bi bi-chat-heart me-2" style="color:var(--color-accent-700)"></i>Fale com a gente</h2>
+        <p class="mb-2" style="font-size:13.5px">
+          Dúvidas, elogios ou sugestões sobre o hospital? Nossa ouvidoria está à disposição.
+        </p>
+        <a href="{% url 'core:ouvidoria' %}" class="btn btn-intra-primary align-self-start">
+          Ir para a Ouvidoria <i class="bi bi-arrow-right"></i>
+        </a>
+      </article>
+    </div>
+  </div>
+</div>
+{% endblock %}

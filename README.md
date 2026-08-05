@@ -1,6 +1,6 @@
 # Intranet — Hospital Nossa Senhora de Aparecida
 
-Portal interno (intranet) desenvolvido com **Python 3 + Django 6 + Bootstrap 5 (CDN)**, com visual baseado no design system *Broadsheet* (tipografia Source Serif 4 e paleta ciano institucional).
+Portal interno (intranet) desenvolvido com **Python 3 + Django 6 + Bootstrap 5 (CDN)**, com identidade visual própria — tipografia Inter e a paleta oficial do logótipo HNSA (azul-marinho, verde, laranja e azul-petróleo). Ver `DESIGN.md` para o racional completo do sistema de cores.
 
 ## Funcionalidades
 

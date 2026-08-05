@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
@@ -38,6 +40,11 @@ class Setor(models.Model):
     localizacao = models.CharField('Localização no hospital', max_length=150, blank=True)
     email_contato = models.EmailField('E-mail de contato', blank=True)
     foto_equipe = models.ImageField('Foto da equipe', upload_to='setores/', blank=True)
+    thumbnail = models.ImageField(
+        'Thumbnail (biblioteca de treinamentos)', upload_to='setores/thumbs/',
+        blank=True,
+        help_text='Imagem de capa exibida na biblioteca de treinamentos do setor.',
+    )
 
     class Meta:
         verbose_name = 'Setor'
@@ -61,7 +68,8 @@ class Postagem(models.Model):
     data_publicacao = models.DateTimeField('Data de publicação', auto_now_add=True)
     ativo = models.BooleanField('Ativo', default=True)
     status = models.CharField('Status de aprovação', max_length=10,
-                              choices=Status.choices, default=Status.APROVADA)
+                              choices=Status.choices, default=Status.APROVADA,
+                              db_index=True)
     autor = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name='Autor',
         on_delete=models.SET_NULL, null=True, blank=True,
@@ -122,6 +130,10 @@ class LinkRapido(models.Model):
 
 class Colaborador(models.Model):
     nome = models.CharField('Nome', max_length=150)
+    cargo = models.CharField(
+        'Cargo', max_length=100, default='',
+        help_text='Ex.: Médico(a), Enfermeiro(a), Técnico(a) de Enfermagem, Recepcionista.',
+    )
     data_nascimento = models.DateField(
         'Data de nascimento', null=True, blank=True,
         help_text='Pode ficar vazio em importações; o cadastro fica marcado como incompleto.',
@@ -143,7 +155,55 @@ class Colaborador(models.Model):
 
     @property
     def esta_completo(self):
-        return self.data_nascimento is not None and self.setor_id is not None
+        return (self.data_nascimento is not None and self.setor_id is not None
+                and bool(self.cargo.strip()))
+
+    @property
+    def eh_medico(self):
+        """Detecta cargos médicos ('Médico', 'Medica plantonista', etc.)."""
+        cargo = unicodedata.normalize('NFKD', self.cargo or '')
+        cargo = cargo.encode('ascii', 'ignore').decode().lower()
+        return 'medic' in cargo
+
+
+class TransferenciaSetor(models.Model):
+    """Movimentação de colaborador entre setores, sujeita ao aceite do destino."""
+
+    class Status(models.TextChoices):
+        PENDENTE = 'PENDENTE', 'Pendente'
+        ACEITO = 'ACEITO', 'Aceito'
+        RECUSADO = 'RECUSADO', 'Recusado'
+
+    colaborador = models.ForeignKey(
+        Colaborador, verbose_name='Colaborador',
+        on_delete=models.CASCADE, related_name='transferencias',
+    )
+    setor_origem = models.ForeignKey(
+        Setor, verbose_name='Setor de origem',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='transferencias_saida',
+    )
+    setor_destino = models.ForeignKey(
+        Setor, verbose_name='Setor de destino',
+        on_delete=models.CASCADE, related_name='transferencias_entrada',
+    )
+    solicitante = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Solicitante',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='transferencias_solicitadas',
+    )
+    status = models.CharField('Status', max_length=10,
+                              choices=Status.choices, default=Status.PENDENTE)
+    data_solicitacao = models.DateTimeField('Data da solicitação', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Transferência de setor'
+        verbose_name_plural = 'Transferências de setor'
+        ordering = ['status', '-data_solicitacao']
+
+    def __str__(self):
+        return (f'{self.colaborador} — {self.setor_origem or "sem setor"} → '
+                f'{self.setor_destino} ({self.get_status_display()})')
 
 
 class PerfilGestor(models.Model):
@@ -181,6 +241,18 @@ class SolicitacaoAcessoMV(models.Model):
         PENDENTE = 'PENDENTE', 'Pendente'
         CONCLUIDA = 'CONCLUIDA', 'Concluída'
 
+    class Conselho(models.TextChoices):
+        CRM = 'CRM', 'CRM'
+        COREN = 'COREN', 'COREN'
+        CREFITO = 'CREFITO', 'CREFITO'
+        CRESS = 'CRESS', 'CRESS'
+        CRN = 'CRN', 'CRN'
+        CRTR = 'CRTR', 'CRTR'
+        CRF = 'CRF', 'CRF'
+        CREFONO = 'CREFONO', 'CREFONO'
+        CRP = 'CRP', 'CRP'
+        CRO = 'CRO', 'CRO'
+
     colaborador = models.ForeignKey(
         Colaborador, verbose_name='Colaborador',
         on_delete=models.CASCADE, related_name='solicitacoes_mv',
@@ -188,7 +260,7 @@ class SolicitacaoAcessoMV(models.Model):
     nome_completo = models.CharField('Nome completo', max_length=200)
     data_nascimento = models.DateField('Data de nascimento')
     cpf = models.CharField('CPF', max_length=14)
-    conselho = models.CharField('Conselho', max_length=30, help_text='Ex.: CRM, COREN, CRF')
+    conselho = models.CharField('Conselho', max_length=10, choices=Conselho.choices)
     numero_conselho = models.CharField('Número do conselho', max_length=30)
     especialidade = models.CharField('Especialidade', max_length=100)
     telefone = models.CharField('Telefone', max_length=20)
@@ -208,6 +280,12 @@ class SolicitacaoAcessoMV(models.Model):
 
 
 class Escala(models.Model):
+    class Categoria(models.TextChoices):
+        MEDICA = 'MEDICA', 'Escala Médica'
+        MULTIDISCIPLINAR = 'MULTI', 'Escala Multidisciplinar'
+        ADMINISTRATIVO = 'ADMIN', 'Escala Administrativa'
+        TI = 'TI', 'Escala de TI'
+
     colaborador = models.ForeignKey(
         Colaborador, verbose_name='Colaborador',
         on_delete=models.CASCADE, related_name='escalas',
@@ -215,6 +293,10 @@ class Escala(models.Model):
     setor = models.ForeignKey(
         Setor, verbose_name='Setor',
         on_delete=models.CASCADE, related_name='escalas',
+    )
+    categoria = models.CharField(
+        'Categoria', max_length=6, choices=Categoria.choices,
+        default=Categoria.MULTIDISCIPLINAR, db_index=True,
     )
     data_inicio = models.DateTimeField('Início do plantão')
     data_fim = models.DateTimeField('Fim do plantão')
@@ -261,7 +343,7 @@ class Ramal(models.Model):
     )
     status = models.CharField('Status de aprovação', max_length=10,
                               choices=StatusAprovacao.choices,
-                              default=StatusAprovacao.PENDENTE)
+                              default=StatusAprovacao.PENDENTE, db_index=True)
     solicitante = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name='Solicitante',
         on_delete=models.SET_NULL, null=True, blank=True,
@@ -288,11 +370,17 @@ class Documento(models.Model):
     titulo = models.CharField('Título', max_length=200)
     categoria = models.CharField('Categoria', max_length=20,
                                  choices=Categoria.choices, default=Categoria.POP)
+    setor_destino = models.ForeignKey(
+        Setor, verbose_name='Setor de destino',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='documentos',
+        help_text='Em branco = documento GERAL (todos os setores).',
+    )
     arquivo = models.FileField('Arquivo (PDF)', upload_to='documentos/')
     data_atualizacao = models.DateTimeField('Data de atualização', auto_now=True)
     status = models.CharField('Status de aprovação', max_length=10,
                               choices=StatusAprovacao.choices,
-                              default=StatusAprovacao.PENDENTE)
+                              default=StatusAprovacao.PENDENTE, db_index=True)
     solicitante = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name='Solicitante',
         on_delete=models.SET_NULL, null=True, blank=True,
@@ -311,9 +399,10 @@ class Documento(models.Model):
 class Treinamento(models.Model):
     titulo = models.CharField('Título', max_length=200)
     setor = models.ForeignKey(
-        Setor, verbose_name='Setor (opcional)',
-        on_delete=models.SET_NULL, null=True, blank=True,
+        Setor, verbose_name='Setor',
+        on_delete=models.PROTECT,
         related_name='treinamentos',
+        help_text='Biblioteca de conteúdo em que o vídeo será publicado.',
     )
     descricao = models.TextField('Descrição')
     arquivo = models.FileField(
@@ -328,7 +417,7 @@ class Treinamento(models.Model):
     data_publicacao = models.DateTimeField('Data de publicação', auto_now_add=True)
     status = models.CharField('Status de aprovação', max_length=10,
                               choices=StatusAprovacao.choices,
-                              default=StatusAprovacao.PENDENTE)
+                              default=StatusAprovacao.PENDENTE, db_index=True)
     solicitante = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name='Solicitante',
         on_delete=models.SET_NULL, null=True, blank=True,
@@ -350,7 +439,7 @@ class Notificacao(models.Model):
         on_delete=models.CASCADE, related_name='notificacoes',
     )
     mensagem = models.CharField('Mensagem', max_length=255)
-    lida = models.BooleanField('Lida', default=False)
+    lida = models.BooleanField('Lida', default=False, db_index=True)
     data_criacao = models.DateTimeField('Data de criação', auto_now_add=True)
 
     class Meta:

@@ -1,7 +1,12 @@
+import calendar
+from datetime import date, datetime, time, timedelta
+
 from django import forms
+from django.utils import timezone
 
 from .models import (Colaborador, Documento, Escala, MensagemOuvidoria,
-                     Postagem, Setor, Treinamento)
+                     Postagem, Setor, SolicitacaoAcessoMV, TransferenciaSetor,
+                     Treinamento)
 
 
 def _estilizar(campos):
@@ -27,7 +32,10 @@ class ColaboradorForm(forms.ModelForm):
     # Campos exigidos apenas quando o acesso ao MV é solicitado
     nome_completo = forms.CharField(label='Nome completo', max_length=200, required=False)
     cpf = forms.CharField(label='CPF', max_length=14, required=False)
-    conselho = forms.CharField(label='Conselho (CRM, COREN...)', max_length=30, required=False)
+    conselho = forms.ChoiceField(
+        label='Conselho', required=False,
+        choices=[('', 'Selecione...')] + list(SolicitacaoAcessoMV.Conselho.choices),
+    )
     numero_conselho = forms.CharField(label='Número do conselho', max_length=30, required=False)
     especialidade = forms.CharField(label='Especialidade', max_length=100, required=False)
     telefone = forms.CharField(label='Telefone', max_length=20, required=False)
@@ -39,7 +47,7 @@ class ColaboradorForm(forms.ModelForm):
 
     class Meta:
         model = Colaborador
-        fields = ['nome', 'data_nascimento', 'setor']
+        fields = ['nome', 'cargo', 'data_nascimento', 'setor']
         widgets = {
             'data_nascimento': forms.DateInput(attrs={'type': 'date'}),
         }
@@ -67,12 +75,15 @@ class ColaboradorForm(forms.ModelForm):
 
 
 class MovimentacaoForm(forms.Form):
-    """Movimentação de um funcionário para outro setor."""
+    """Solicitação de transferência de funcionário para outro setor.
+
+    A mudança só se concretiza quando o gestor do setor de destino aceita.
+    """
 
     colaborador = forms.ModelChoiceField(
         label='Funcionário', queryset=Colaborador.objects.select_related('setor'),
     )
-    setor = forms.ModelChoiceField(label='Novo setor', queryset=Setor.objects.all())
+    setor = forms.ModelChoiceField(label='Setor de destino', queryset=Setor.objects.all())
 
     def __init__(self, *args, setor_gestor=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -87,26 +98,66 @@ class MovimentacaoForm(forms.Form):
         dados = super().clean()
         colaborador = dados.get('colaborador')
         setor = dados.get('setor')
-        if colaborador and setor and colaborador.setor_id == setor.pk:
-            self.add_error('setor', 'O funcionário já está lotado neste setor.')
+        if colaborador and setor:
+            if colaborador.setor_id == setor.pk:
+                self.add_error('setor', 'O funcionário já está lotado neste setor.')
+            elif TransferenciaSetor.objects.filter(
+                    colaborador=colaborador,
+                    status=TransferenciaSetor.Status.PENDENTE).exists():
+                self.add_error(
+                    'colaborador',
+                    'Já existe uma transferência pendente para este funcionário. '
+                    'Aguarde a decisão do setor de destino.',
+                )
         return dados
 
 
-class EscalaForm(forms.ModelForm):
-    class Meta:
-        model = Escala
-        fields = ['colaborador', 'setor', 'data_inicio', 'data_fim']
-        widgets = {
-            'data_inicio': forms.DateTimeInput(attrs={'type': 'datetime-local'}),
-            'data_fim': forms.DateTimeInput(attrs={'type': 'datetime-local'}),
-        }
+class EscalaAutomaticaForm(forms.Form):
+    """Geração automática de escalas: ciclos 12x36/12x60 ou dias específicos."""
+
+    TIPO_12X36 = '12X36'
+    TIPO_12X60 = '12X60'
+    TIPO_DEMANDA = 'DEMANDA'
+    TIPOS = (
+        (TIPO_12X36, '12x36 (trabalha 12h, folga 36h)'),
+        (TIPO_12X60, '12x60 (trabalha 12h, folga 60h)'),
+        (TIPO_DEMANDA, 'Sob demanda / dias específicos'),
+    )
+    TURNOS = (
+        ('DIURNO', 'Diurno (07h às 19h)'),
+        ('NOTURNO', 'Noturno (19h às 07h)'),
+    )
+    # Intervalo entre inícios de plantão: 12h + folga
+    CICLO_DIAS = {TIPO_12X36: 2, TIPO_12X60: 3}
+
+    colaborador = forms.ModelChoiceField(
+        label='Funcionário', queryset=Colaborador.objects.select_related('setor'),
+    )
+    setor = forms.ModelChoiceField(label='Setor do plantão', queryset=Setor.objects.all())
+    categoria = forms.ChoiceField(label='Categoria da escala',
+                                  choices=Escala.Categoria.choices)
+    tipo = forms.ChoiceField(label='Tipo de escala', choices=TIPOS)
+    turno = forms.ChoiceField(label='Turno', choices=TURNOS)
+    data_inicial = forms.DateField(
+        label='Data inicial', required=False,
+        widget=forms.DateInput(attrs={'type': 'date'}),
+    )
+    mes_referencia = forms.CharField(
+        label='Mês/Ano', required=False,
+        widget=forms.DateInput(attrs={'type': 'month'}),
+        help_text='A escala é gerada da data inicial até o fim deste mês.',
+    )
+    datas_especificas = forms.CharField(
+        label='Datas escolhidas', required=False,
+        widget=forms.HiddenInput(),
+    )
 
     def __init__(self, *args, setor_gestor=None, **kwargs):
         super().__init__(*args, **kwargs)
         if setor_gestor is not None:
             # Gestor só escala funcionários e turnos do próprio setor.
             self.fields['colaborador'].queryset = (
-                Colaborador.objects.filter(setor=setor_gestor)
+                Colaborador.objects.filter(setor=setor_gestor).select_related('setor')
             )
             self.fields['setor'].queryset = Setor.objects.filter(pk=setor_gestor.pk)
             self.fields['setor'].initial = setor_gestor
@@ -114,10 +165,94 @@ class EscalaForm(forms.ModelForm):
 
     def clean(self):
         dados = super().clean()
-        inicio, fim = dados.get('data_inicio'), dados.get('data_fim')
-        if inicio and fim and fim <= inicio:
-            self.add_error('data_fim', 'O fim do plantão deve ser depois do início.')
+        tipo = dados.get('tipo')
+
+        # Escala Médica é exclusiva para médicos; as demais categorias
+        # (Multidisciplinar, Administrativa, TI) são para os demais profissionais.
+        colaborador = dados.get('colaborador')
+        categoria = dados.get('categoria')
+        if colaborador and categoria:
+            if categoria == Escala.Categoria.MEDICA and not colaborador.eh_medico:
+                self.add_error(
+                    'categoria',
+                    f'A Escala Médica é exclusiva para médicos — o cargo de '
+                    f'"{colaborador.nome}" é "{colaborador.cargo or "não informado"}".',
+                )
+            elif categoria != Escala.Categoria.MEDICA and colaborador.eh_medico:
+                self.add_error(
+                    'categoria',
+                    'Médicos devem ser escalados na Escala Médica.',
+                )
+
+        if tipo in self.CICLO_DIAS:
+            data_inicial = dados.get('data_inicial')
+            mes_texto = (dados.get('mes_referencia') or '').strip()
+            if not data_inicial:
+                self.add_error('data_inicial', 'Informe a data do primeiro plantão.')
+            if not mes_texto:
+                self.add_error('mes_referencia', 'Informe o mês/ano da escala.')
+            elif data_inicial:
+                try:
+                    ano, mes = (int(p) for p in mes_texto.split('-')[:2])
+                    date(ano, mes, 1)
+                except (ValueError, TypeError):
+                    self.add_error('mes_referencia', 'Use o formato AAAA-MM.')
+                else:
+                    if (data_inicial.year, data_inicial.month) != (ano, mes):
+                        self.add_error(
+                            'data_inicial',
+                            'A data inicial precisa estar dentro do mês/ano escolhido.',
+                        )
+                    dados['ano'], dados['mes'] = ano, mes
+
+        elif tipo == self.TIPO_DEMANDA:
+            texto = (dados.get('datas_especificas') or '').strip()
+            datas = []
+            for pedaco in filter(None, (p.strip() for p in texto.split(','))):
+                try:
+                    datas.append(date.fromisoformat(pedaco))
+                except ValueError:
+                    self.add_error('datas_especificas', f'Data inválida: {pedaco}.')
+                    break
+            if not datas and not self.errors.get('datas_especificas'):
+                self.add_error('datas_especificas',
+                               'Adicione pelo menos um dia de plantão.')
+            dados['lista_datas'] = sorted(set(datas))
+
         return dados
+
+    def _janela_do_turno(self, dia):
+        """Início e fim do plantão de 12h no dia informado."""
+        hora_inicio = time(7, 0) if self.cleaned_data['turno'] == 'DIURNO' else time(19, 0)
+        tz = timezone.get_current_timezone()
+        inicio = datetime.combine(dia, hora_inicio, tzinfo=tz)
+        return inicio, inicio + timedelta(hours=12)
+
+    def gerar_escalas(self):
+        """Monta (sem salvar) a lista de Escalas conforme o tipo escolhido."""
+        dados = self.cleaned_data
+        tipo = dados['tipo']
+
+        if tipo in self.CICLO_DIAS:
+            passo = timedelta(days=self.CICLO_DIAS[tipo])
+            ultimo_dia = date(dados['ano'], dados['mes'],
+                              calendar.monthrange(dados['ano'], dados['mes'])[1])
+            dias, dia = [], dados['data_inicial']
+            while dia <= ultimo_dia:
+                dias.append(dia)
+                dia += passo
+        else:
+            dias = dados['lista_datas']
+
+        escalas = []
+        for dia in dias:
+            inicio, fim = self._janela_do_turno(dia)
+            escalas.append(Escala(
+                colaborador=dados['colaborador'], setor=dados['setor'],
+                categoria=dados['categoria'],
+                data_inicio=inicio, data_fim=fim,
+            ))
+        return escalas
 
 
 class PostagemGestorForm(forms.ModelForm):
@@ -139,10 +274,11 @@ class PostagemGestorForm(forms.ModelForm):
 class DocumentoForm(forms.ModelForm):
     class Meta:
         model = Documento
-        fields = ['titulo', 'categoria', 'arquivo']
+        fields = ['titulo', 'categoria', 'setor_destino', 'arquivo']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['setor_destino'].empty_label = 'GERAL (todos os setores)'
         _estilizar(self.fields)
 
 
@@ -185,6 +321,10 @@ class CompletarColaboradorForm(forms.Form):
     data_nascimento = forms.DateField(
         label='Data de nascimento',
         widget=forms.DateInput(attrs={'type': 'date', 'class': 'input'}),
+    )
+    cargo = forms.CharField(
+        label='Cargo', max_length=100,
+        widget=forms.TextInput(attrs={'class': 'input', 'placeholder': 'Cargo'}),
     )
 
 

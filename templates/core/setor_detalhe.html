@@ -21,35 +21,35 @@
         </div>
         <div class="setor-detalhes">
           <div class="setor-detalhe-item">
-            <i class="bi bi-person-badge"></i>
+            <span class="setor-detalhe-icone"><i class="bi bi-person-badge"></i></span>
             <div>
               <div class="setor-detalhe-rotulo">Gestor responsável</div>
               <div>{% if setor.gestor %}{{ setor.gestor.get_full_name|default:setor.gestor.get_username }}{% else %}Não definido{% endif %}</div>
             </div>
           </div>
           <div class="setor-detalhe-item">
-            <i class="bi bi-clock"></i>
+            <span class="setor-detalhe-icone"><i class="bi bi-clock"></i></span>
             <div>
               <div class="setor-detalhe-rotulo">Horário de funcionamento</div>
               <div>{{ setor.horario_funcionamento|default:'Não informado' }}</div>
             </div>
           </div>
           <div class="setor-detalhe-item">
-            <i class="bi bi-telephone"></i>
+            <span class="setor-detalhe-icone"><i class="bi bi-telephone"></i></span>
             <div>
               <div class="setor-detalhe-rotulo">Ramal principal</div>
               <div>{% if setor.ramal_principal %}<span class="ramal-numero">{{ setor.ramal_principal }}</span>{% else %}Não informado{% endif %}</div>
             </div>
           </div>
           <div class="setor-detalhe-item">
-            <i class="bi bi-geo-alt"></i>
+            <span class="setor-detalhe-icone"><i class="bi bi-geo-alt"></i></span>
             <div>
               <div class="setor-detalhe-rotulo">Localização</div>
               <div>{{ setor.localizacao|default:'Não informada' }}</div>
             </div>
           </div>
           <div class="setor-detalhe-item">
-            <i class="bi bi-envelope"></i>
+            <span class="setor-detalhe-icone"><i class="bi bi-envelope"></i></span>
             <div>
               <div class="setor-detalhe-rotulo">E-mail de contato</div>
               <div>{% if setor.email_contato %}<a href="mailto:{{ setor.email_contato }}">{{ setor.email_contato }}</a>{% else %}Não informado{% endif %}</div>

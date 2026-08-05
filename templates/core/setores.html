@@ -15,7 +15,7 @@
     <a href="{% url 'core:setor_detalhe' setor.pk %}" class="setor-card elev-sm">
       <div class="setor-card-foto">
         {% if setor.foto_equipe %}
-          <img src="{{ setor.foto_equipe.url }}" alt="Equipe de {{ setor.nome }}">
+          <img src="{{ setor.foto_equipe.url }}" alt="Equipe de {{ setor.nome }}" loading="lazy">
         {% else %}
           <div class="setor-card-placeholder"><i class="bi bi-people"></i></div>
         {% endif %}
@@ -23,9 +23,9 @@
       <div class="setor-card-body">
         <div class="setor-card-nome">{{ setor.nome }}</div>
         <div class="setor-card-info">
-          {% if setor.localizacao %}<span><i class="bi bi-geo-alt"></i>{{ setor.localizacao }}</span>{% endif %}
-          {% if setor.ramal_principal %}<span><i class="bi bi-telephone"></i>Ramal {{ setor.ramal_principal }}</span>{% endif %}
-          <span><i class="bi bi-people"></i>{{ setor.colaboradores.count }} colaborador{{ setor.colaboradores.count|pluralize:"es" }}</span>
+          {% if setor.localizacao %}<span class="setor-card-tag"><i class="bi bi-geo-alt"></i>{{ setor.localizacao }}</span>{% endif %}
+          {% if setor.ramal_principal %}<span class="setor-card-tag"><i class="bi bi-telephone"></i>Ramal {{ setor.ramal_principal }}</span>{% endif %}
+          <span class="setor-card-tag"><i class="bi bi-people"></i>{{ setor.colaboradores.count }} colaborador{{ setor.colaboradores.count|pluralize:"es" }}</span>
         </div>
       </div>
     </a>

@@ -17,7 +17,10 @@
   <!-- Cabeçalho -->
   <header class="intra-header">
     <a href="{% url 'core:home' %}" class="d-flex align-items-center gap-2 flex-shrink-0 text-decoration-none" style="color:inherit">
-      <div class="intra-logo"><i class="bi bi-hospital"></i></div>
+      <img src="{% static 'img/logo.png' %}" alt="Logo — Hospital Nossa Senhora de Aparecida"
+           class="intra-logo-img"
+           onerror="this.remove();document.getElementById('logo-fallback').style.display='flex'">
+      <div class="intra-logo" id="logo-fallback" style="display:none"><i class="bi bi-hospital"></i></div>
       <div class="d-flex flex-column" style="line-height:1.15">
         <span class="intra-brand-name">Hospital Nossa Senhora de Aparecida</span>
         <span class="intra-brand-sub">Portal Interno</span>
@@ -55,11 +58,14 @@
         <div class="dropdown">
           <button class="btn btn-intra-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="bi bi-person-circle"></i>
-            {{ user.get_full_name|default:user.get_username }}
+            <span class="usuario-nome">{{ user.get_full_name|default:user.get_username }}</span>
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
             {% if usuario_eh_gestor %}
               <li><a class="dropdown-item" href="{% url 'core:gestor' %}"><i class="bi bi-clipboard-data me-2"></i>Painel do Gestor</a></li>
+            {% endif %}
+            {% if usuario_eh_gestor or user.is_superuser %}
+              <li><a class="dropdown-item" href="{% url 'core:aprovacoes' %}"><i class="bi bi-check2-square me-2"></i>Aprovações</a></li>
             {% endif %}
             {% if user.is_staff %}
               <li><a class="dropdown-item" href="/admin/"><i class="bi bi-gear me-2"></i>Administração</a></li>
@@ -81,23 +87,28 @@
     </div>
   </header>
 
-  <!-- Navegação -->
+  <!-- Navegação (colapsa em menu sanduíche no mobile) -->
   {% with rota=request.resolver_match.url_name %}
-  <nav class="intra-nav">
+  <nav class="navbar navbar-expand-lg intra-nav">
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+            data-bs-target="#menuPrincipal" aria-controls="menuPrincipal"
+            aria-expanded="false" aria-label="Abrir menu">
+      <i class="bi bi-list"></i> <span style="font-size:14px">Menu</span>
+    </button>
+    <div class="collapse navbar-collapse" id="menuPrincipal">
+      <div class="intra-nav-links">
     <a href="{% url 'core:home' %}" {% if rota == 'home' %}class="active"{% endif %}><i class="bi bi-house-door"></i>Início</a>
     <a href="{% url 'core:setores' %}" {% if rota == 'setores' or rota == 'setor_detalhe' %}class="active"{% endif %}><i class="bi bi-diagram-3"></i>Setores</a>
-    <a href="{% url 'core:plantoes' %}" {% if rota == 'plantoes' %}class="active"{% endif %}><i class="bi bi-calendar-week"></i>Plantões</a>
     <a href="{% url 'core:ramais' %}" {% if rota == 'ramais' %}class="active"{% endif %}><i class="bi bi-telephone"></i>Ramais</a>
+    <a href="{% url 'core:plantoes' %}" {% if rota == 'plantoes' %}class="active"{% endif %}><i class="bi bi-calendar-week"></i>Escalas</a>
     <a href="{% url 'core:documentos' %}" {% if rota == 'documentos' %}class="active"{% endif %}><i class="bi bi-file-earmark-text"></i>Documentos</a>
-    <a href="{% url 'core:treinamentos' %}" {% if rota == 'treinamentos' %}class="active"{% endif %}><i class="bi bi-play-btn"></i>Treinamentos</a>
-    <a href="{% url 'core:ouvidoria' %}" {% if rota == 'ouvidoria' %}class="active"{% endif %}><i class="bi bi-chat-heart"></i>Ouvidoria</a>
+    <a href="{% url 'core:treinamentos' %}" {% if rota == 'treinamentos' or rota == 'treinamentos_setor' %}class="active"{% endif %}><i class="bi bi-play-btn"></i>Treinamentos</a>
     <a href="#" data-bs-toggle="modal" data-bs-target="#modalSugestao"><i class="bi bi-lightbulb"></i>Sugestões</a>
     {% if usuario_eh_gestor %}
       <a href="{% url 'core:gestor' %}" {% if rota == 'gestor' %}class="active"{% endif %}><i class="bi bi-clipboard-data"></i>Painel do Gestor</a>
     {% endif %}
-    {% if user.is_superuser %}
-      <a href="{% url 'core:aprovacoes' %}" {% if rota == 'aprovacoes' %}class="active"{% endif %}><i class="bi bi-check2-square"></i>Aprovações</a>
-    {% endif %}
+      </div>
+    </div>
   </nav>
   {% endwith %}
 
@@ -157,9 +168,10 @@
           Hospital Nossa Senhora de Aparecida
         </span>
         <div class="d-flex flex-wrap gap-3">
+          <a href="{% url 'core:sobre' %}">Sobre o Hospital</a>
+          <a href="{% url 'core:ouvidoria' %}">Ouvidoria</a>
+          <a href="{% url 'core:plantoes' %}">Plantões</a>
           <a href="{% url 'core:setores' %}">Setores</a>
-          <a href="{% url 'core:treinamentos' %}">Treinamentos</a>
-          <a href="#">Ouvidoria</a>
           <a href="#">Política de Privacidade</a>
         </div>
       </div>
@@ -172,8 +184,16 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    // Fecha automaticamente os avisos de feedback após alguns segundos
+    // Fecha automaticamente os avisos de feedback após alguns segundos,
+    // com uma saída animada simétrica à entrada
     document.querySelectorAll('.intra-toast').forEach(function (alerta) {
+      alerta.addEventListener('close.bs.alert', function (evento) {
+        evento.preventDefault();
+        alerta.classList.add('intra-toast-exit');
+        alerta.addEventListener('transitionend', function () {
+          alerta.remove();
+        }, { once: true });
+      });
       setTimeout(function () {
         bootstrap.Alert.getOrCreateInstance(alerta).close();
       }, 6000);
@@ -207,7 +227,11 @@
           method: 'POST',
           headers: { 'X-CSRFToken': obterCsrf() },
         }).then(function (resposta) {
-          if (resposta.ok) badge.remove();
+          if (!resposta.ok) return;
+          badge.classList.add('notif-badge-exit');
+          badge.addEventListener('transitionend', function () {
+            badge.remove();
+          }, { once: true });
         });
       });
     })();
