@@ -1,0 +1,67 @@
+<!-- Histórico de publicações (Documentos/Treinamentos): status, versão,
+     ocultar/reexibir, nova versão e solicitação de exclusão.
+     Espera no contexto: itens, form_versao, e os nomes das urls
+     url_ocultar/url_versao/url_solicitar_exclusao/url_cancelar_exclusao
+     (cada uma recebendo pk=item.pk). -->
+<div class="d-flex flex-column gap-2">
+  {% for item in itens %}
+  <div class="aprovacao-item flex-wrap">
+    <div class="flex-grow-1" style="min-width:220px">
+      <div class="mural-nome">
+        {{ item.titulo }}
+        <span class="badge badge-neutro">v{{ item.versao }}</span>
+        {% if item.status == 'APROVADO' %}<span class="badge badge-ativo">Aprovado</span>
+        {% elif item.status == 'REPROVADO' %}<span class="badge badge-urgente">Reprovado</span>
+        {% else %}<span class="badge badge-neutro">Pendente</span>{% endif %}
+        {% if item.oculto %}<span class="badge badge-neutro"><i class="bi bi-eye-slash"></i> Oculto</span>{% endif %}
+        {% if item.exclusao_solicitada %}<span class="badge badge-urgente">Exclusão solicitada</span>{% endif %}
+      </div>
+      <div class="mural-horario">
+        <a href="{{ item.arquivo.url }}" target="_blank" rel="noopener">abrir arquivo atual</a>
+        {% if item.versoes_anteriores.exists %}
+        · {{ item.versoes_anteriores.count }} versão(ões) anterior(es):
+        {% for versao in item.versoes_anteriores.all %}
+          <a href="{{ versao.arquivo.url }}" target="_blank" rel="noopener">v{{ versao.versao }}</a>{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap flex-shrink-0">
+      <form method="post" action="{% url url_ocultar pk=item.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-intra-secondary btn-sm">
+          {% if item.oculto %}<i class="bi bi-eye"></i> Reexibir{% else %}<i class="bi bi-eye-slash"></i> Ocultar{% endif %}
+        </button>
+      </form>
+      <button type="button" class="btn btn-intra-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#versao-{{ prefixo }}-{{ item.pk }}">
+        <i class="bi bi-upload"></i> Nova versão
+      </button>
+      {% if item.exclusao_solicitada %}
+      <form method="post" action="{% url url_cancelar_exclusao pk=item.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-intra-secondary btn-sm">Cancelar exclusão</button>
+      </form>
+      {% else %}
+      <form method="post" action="{% url url_solicitar_exclusao pk=item.pk %}" onsubmit="return confirm('Solicitar exclusão de \'{{ item.titulo|escapejs }}\'? O item fica oculto imediatamente, aguardando aprovação do administrador.');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger btn-sm">
+          <i class="bi bi-trash"></i> Solicitar exclusão
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    <div class="collapse w-100" id="versao-{{ prefixo }}-{{ item.pk }}">
+      <form method="post" action="{% url url_versao pk=item.pk %}" enctype="multipart/form-data" class="d-flex gap-2 align-items-end mt-2 flex-wrap">
+        {% csrf_token %}
+        <div class="field mb-0">
+          <label>Arquivo da nova versão</label>
+          {{ form_versao.arquivo }}
+        </div>
+        <button type="submit" class="btn btn-intra-primary btn-sm">Enviar nova versão</button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <p class="empty-note">Nenhum item publicado neste setor ainda.</p>
+  {% endfor %}
+</div>

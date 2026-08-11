@@ -10,20 +10,25 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, F, Q
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .forms import (ColaboradorForm, CompletarColaboradorForm, DocumentoForm,
-                    EscalaAutomaticaForm, ImportacaoColaboradoresForm,
-                    MovimentacaoForm, OuvidoriaForm, PostagemGestorForm,
-                    TreinamentoForm)
-from .models import (Colaborador, Documento, Escala, LinkRapido, Notificacao,
-                     PerfilGestor, Postagem, Ramal, Setor, SolicitacaoAcessoMV,
-                     StatusAprovacao, Sugestao, TransferenciaSetor, Treinamento)
+from .forms import (ColaboradorForm, CompletarColaboradorForm,
+                    DocumentoForm, DocumentoNovaVersaoForm,
+                    EscalaAutomaticaForm, FerramentaTIForm, FotoEquipeForm,
+                    ImportacaoColaboradoresForm, MovimentacaoForm,
+                    OuvidoriaForm, PaginaSobreForm, PostagemGestorForm,
+                    TreinamentoForm, TreinamentoNovaVersaoForm)
+from .models import (Colaborador, Documento, DocumentoVersaoAnterior, Escala,
+                     FerramentaTI, FotoEquipe, LinkRapido, Notificacao,
+                     PaginaSobre, PerfilGestor, Postagem, Ramal, Setor,
+                     SolicitacaoAcessoMV, StatusAprovacao, Sugestao,
+                     TransferenciaSetor,
+                     Treinamento, TreinamentoVersaoAnterior)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -57,6 +62,17 @@ def superuser_required(view_func):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_superuser:
             raise PermissionDenied('Acesso restrito a administradores.')
+        return view_func(request, *args, **kwargs)
+    return wrapper
+
+
+def ti_required(view_func):
+    """Exige login e vínculo ao grupo 'TI' (ou superusuário)."""
+    @wraps(view_func)
+    @login_required
+    def wrapper(request, *args, **kwargs):
+        if not eh_ti(request.user):
+            raise PermissionDenied('Acesso restrito à equipe de TI.')
         return view_func(request, *args, **kwargs)
     return wrapper
 
@@ -128,6 +144,7 @@ def home(request):
         'postagens': Postagem.objects.filter(
             ativo=True, status=Postagem.Status.APROVADA,
         ),
+        'fotos_equipe': FotoEquipe.objects.filter(status=StatusAprovacao.APROVADO)[:12],
         'links_rapidos': LinkRapido.objects.all(),
         # Aniversariantes do mês atual cujo dia ainda não passou
         'aniversariantes': Colaborador.objects.filter(
@@ -138,11 +155,11 @@ def home(request):
         'ramais': Ramal.objects.filter(status=StatusAprovacao.APROVADO),
         'resumo': {
             'documentos': Documento.objects.filter(
-                status=StatusAprovacao.APROVADO).count(),
+                status=StatusAprovacao.APROVADO, oculto=False).count(),
             'ramais': Ramal.objects.filter(
                 status=StatusAprovacao.APROVADO).count(),
             'treinamentos': Treinamento.objects.filter(
-                status=StatusAprovacao.APROVADO).count(),
+                status=StatusAprovacao.APROVADO, oculto=False).count(),
             'plantoes_agora': _escalas_ativas().count(),
         },
     }
@@ -156,6 +173,7 @@ def enviar_sugestao(request):
         Sugestao.objects.create(
             nome_remetente=request.POST.get('nome_remetente', '').strip() or None,
             setor=request.POST.get('setor', '').strip(),
+            email=request.POST.get('email', '').strip(),
             mensagem=mensagem,
         )
         messages.success(
@@ -185,7 +203,7 @@ def documentos_pagina(request):
     # consultas por categoria — os documentos já vêm ordenados por
     # categoria (Documento.Meta.ordering), então o agrupamento é só Python.
     aprovados = (Documento.objects
-                 .filter(status=StatusAprovacao.APROVADO)
+                 .filter(status=StatusAprovacao.APROVADO, oculto=False)
                  .select_related('setor_destino'))
     por_categoria = {}
     for documento in aprovados:
@@ -270,7 +288,23 @@ def api_escalas(request):
 
 def sobre(request):
     """Página institucional: história do hospital e a OSS mantenedora."""
-    return render(request, 'core/sobre.html')
+    return render(request, 'core/sobre.html', {'pagina': PaginaSobre.carregar()})
+
+
+@gestor_required
+def sobre_editar(request):
+    pagina = PaginaSobre.carregar()
+    if request.method == 'POST':
+        form = PaginaSobreForm(request.POST, request.FILES, instance=pagina)
+        if form.is_valid():
+            pagina = form.save(commit=False)
+            pagina.atualizado_por = request.user
+            pagina.save()
+            messages.success(request, 'Página "Sobre" atualizada.')
+            return redirect('core:sobre')
+    else:
+        form = PaginaSobreForm(instance=pagina)
+    return render(request, 'core/sobre_editar.html', {'form': form})
 
 
 def ouvidoria(request):
@@ -313,28 +347,66 @@ def setor_detalhe(request, pk):
 
 
 def treinamentos_lista(request):
-    """Bibliotecas de conteúdo: um card por setor com treinamentos aprovados."""
-    bibliotecas = (
-        Setor.objects
-        .filter(treinamentos__status=StatusAprovacao.APROVADO)
-        .annotate(total_videos=Count(
-            'treinamentos',
-            filter=Q(treinamentos__status=StatusAprovacao.APROVADO),
-        ))
-        .distinct()
-    )
-    return render(request, 'core/treinamentos.html', {'bibliotecas': bibliotecas})
+    """Bibliotecas de treinamento: um card por categoria que tenha vídeos
+    publicados, com a contagem de vídeos da área."""
+    totais = dict(Treinamento.objects
+                  .filter(status=StatusAprovacao.APROVADO, oculto=False)
+                  .values_list('categoria')
+                  .annotate(total=Count('pk')))
+    bibliotecas = [
+        {'valor': valor, 'rotulo': rotulo, 'total': totais[valor]}
+        for valor, rotulo in Treinamento.Categoria.choices
+        if valor in totais
+    ]
+    return render(request, 'core/treinamentos.html', {
+        'bibliotecas': bibliotecas,
+    })
 
 
-def treinamentos_setor(request, pk):
-    """Feed estilo Reels com os vídeos aprovados de um setor específico."""
-    setor = get_object_or_404(Setor, pk=pk)
+def treinamentos_categoria(request, categoria):
+    """Vídeos de uma categoria em grade de miniaturas (4 por linha); o clique
+    abre o vídeo expandido em um modal por cima da página."""
+    rotulos = dict(Treinamento.Categoria.choices)
+    if categoria not in rotulos:
+        raise Http404('Categoria de treinamento inexistente.')
     treinamentos = (Treinamento.objects
-                    .filter(status=StatusAprovacao.APROVADO, setor=setor)
+                    .filter(status=StatusAprovacao.APROVADO, oculto=False,
+                            categoria=categoria)
                     .select_related('setor'))
-    return render(request, 'core/treinamentos_setor.html', {
-        'setor': setor,
+    return render(request, 'core/treinamentos_categoria.html', {
+        'categoria': categoria,
+        'categoria_rotulo': rotulos[categoria],
         'treinamentos': treinamentos,
+    })
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Ferramentas de TI (instaladores/programas — restrito ao grupo TI)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@ti_required
+def ti_ferramentas(request):
+    ferramentas = FerramentaTI.objects.select_related('enviado_por')
+    return render(request, 'core/ti_ferramentas.html', {
+        'ferramentas': ferramentas,
+        'form_ferramenta': FerramentaTIForm(),
+    })
+
+
+@ti_required
+@require_POST
+def ti_enviar_ferramenta(request):
+    form = FerramentaTIForm(request.POST, request.FILES)
+    if form.is_valid():
+        ferramenta = form.save(commit=False)
+        ferramenta.enviado_por = request.user
+        ferramenta.save()
+        messages.success(request, f'Ferramenta "{ferramenta.nome}" publicada.')
+        return redirect('core:ti_ferramentas')
+    ferramentas = FerramentaTI.objects.select_related('enviado_por')
+    return render(request, 'core/ti_ferramentas.html', {
+        'ferramentas': ferramentas,
+        'form_ferramenta': form,
     })
 
 
@@ -358,6 +430,12 @@ MODELOS_APROVACAO = {
     'ramal': Ramal,
     'treinamento': Treinamento,
     'postagem': Postagem,
+    'foto_equipe': FotoEquipe,
+}
+
+MODELOS_EXCLUSAO = {
+    'documento_exclusao': Documento,
+    'treinamento_exclusao': Treinamento,
 }
 
 
@@ -394,6 +472,14 @@ def aprovacoes(request):
                 status=StatusAprovacao.PENDENTE).select_related('solicitante', 'setor'),
             'postagens_pendentes': Postagem.objects.filter(
                 status=Postagem.Status.PENDENTE).select_related('autor'),
+            'fotos_equipe_pendentes': FotoEquipe.objects.filter(
+                status=StatusAprovacao.PENDENTE).select_related('enviado_por'),
+            'documentos_exclusao_pendente': Documento.objects.filter(
+                exclusao_solicitada=True).select_related(
+                    'setor_destino', 'exclusao_solicitada_por'),
+            'treinamentos_exclusao_pendente': Treinamento.objects.filter(
+                exclusao_solicitada=True).select_related(
+                    'setor', 'exclusao_solicitada_por'),
         })
     # len() em vez de .count(): força a avaliação e preenche o cache do
     # queryset, que o template reaproveita ao iterar cada lista logo
@@ -454,6 +540,29 @@ def aprovacoes_decidir(request):
     if tipo == 'transferencia':
         return _decidir_transferencia(request, decisao)
 
+    if tipo in MODELOS_EXCLUSAO:
+        if not request.user.is_superuser:
+            raise PermissionDenied('Acesso restrito a administradores.')
+        modelo = MODELOS_EXCLUSAO[tipo]
+        item = get_object_or_404(modelo, pk=request.POST.get('pk'), exclusao_solicitada=True)
+        titulo = str(item)
+        if decisao == 'APROVADO':
+            item.delete()
+            messages.success(
+                request,
+                f'{modelo._meta.verbose_name.capitalize()} "{titulo}" excluído definitivamente.',
+            )
+        else:
+            item.exclusao_solicitada = False
+            item.exclusao_solicitada_por = None
+            item.save(update_fields=['exclusao_solicitada', 'exclusao_solicitada_por'])
+            messages.success(
+                request,
+                f'Exclusão de "{titulo}" reprovada — o item permanece oculto até o '
+                'gestor decidir reexibi-lo.',
+            )
+        return redirect('core:aprovacoes')
+
     # Conteúdo (documentos, ramais, treinamentos, postagens): só superusuários
     if not request.user.is_superuser:
         raise PermissionDenied('Acesso restrito a administradores.')
@@ -487,6 +596,7 @@ def _forms_gestor(setor_gestor):
         'form_postagem': PostagemGestorForm(),
         'form_documento': DocumentoForm(),
         'form_treinamento': TreinamentoForm(),
+        'form_foto_equipe': FotoEquipeForm(),
         'form_importacao': ImportacaoColaboradoresForm(),
     }
 
@@ -506,8 +616,12 @@ def gestor_painel(request, forms_com_erro=None, aba_ativa=None):
     agora = timezone.now()
     colaboradores = _colaboradores_do_escopo(escopo)
     escalas = Escala.objects.filter(data_fim__gte=agora)
+    documentos_historico = Documento.objects.select_related('setor_destino')
+    treinamentos_historico = Treinamento.objects.select_related('setor')
     if escopo is not None:
         escalas = escalas.filter(setor=escopo)
+        documentos_historico = documentos_historico.filter(setor_destino=escopo)
+        treinamentos_historico = treinamentos_historico.filter(setor=escopo)
 
     contexto = _forms_gestor(escopo)
     if forms_com_erro:
@@ -520,6 +634,10 @@ def gestor_painel(request, forms_com_erro=None, aba_ativa=None):
             Q(data_nascimento__isnull=True) | Q(cargo='')),
         'form_completar': CompletarColaboradorForm(),
         'escalas_futuras': escalas.select_related('colaborador', 'setor')[:10],
+        'documentos_historico': documentos_historico,
+        'treinamentos_historico': treinamentos_historico,
+        'form_documento_versao': DocumentoNovaVersaoForm(),
+        'form_treinamento_versao': TreinamentoNovaVersaoForm(),
         'postagens_pendentes': Postagem.objects.filter(
             status=Postagem.Status.PENDENTE)[:10],
         'acessos_mv_pendentes': SolicitacaoAcessoMV.objects.filter(
@@ -635,6 +753,52 @@ def gestor_criar_escala(request):
 
 @gestor_required
 @require_POST
+def gestor_permutar_escala(request):
+    """Permuta: troca o funcionário escalado entre dois plantões já
+    cadastrados, mantendo data/hora/setor/categoria de cada um."""
+    escopo = _exigir_escopo(request)
+    escalas = Escala.objects.filter(data_fim__gte=timezone.now())
+    if escopo is not None:
+        escalas = escalas.filter(setor=escopo)
+
+    pk_a = request.POST.get('escala_a')
+    pk_b = request.POST.get('escala_b')
+    if not pk_a or not pk_b or pk_a == pk_b:
+        messages.error(request, 'Selecione dois plantões diferentes para permutar.')
+        return redirect(f"{reverse('core:gestor')}?aba=escalas")
+
+    escala_a = get_object_or_404(escalas, pk=pk_a)
+    escala_b = get_object_or_404(escalas, pk=pk_b)
+    escala_a.colaborador_id, escala_b.colaborador_id = (
+        escala_b.colaborador_id, escala_a.colaborador_id,
+    )
+    Escala.objects.bulk_update([escala_a, escala_b], ['colaborador'])
+    messages.success(
+        request,
+        f'Permuta realizada: "{escala_b.colaborador}" e "{escala_a.colaborador}" '
+        f'trocaram de plantão.',
+    )
+    return redirect(f"{reverse('core:gestor')}?aba=escalas")
+
+
+@gestor_required
+@require_POST
+def gestor_escala_remover(request, pk):
+    """Remove um plantão da escala (ex.: escalado por engano, funcionário
+    desligado, etc.)."""
+    escopo = _exigir_escopo(request)
+    escalas = Escala.objects.all()
+    if escopo is not None:
+        escalas = escalas.filter(setor=escopo)
+    escala = get_object_or_404(escalas, pk=pk)
+    descricao = str(escala)
+    escala.delete()
+    messages.success(request, f'Escala removida: {descricao}.')
+    return redirect(f"{reverse('core:gestor')}?aba=escalas")
+
+
+@gestor_required
+@require_POST
 def gestor_sugerir_postagem(request):
     form = PostagemGestorForm(request.POST, request.FILES)
     if form.is_valid():
@@ -649,6 +813,24 @@ def gestor_sugerir_postagem(request):
         )
         return redirect('core:gestor')
     return gestor_painel(request, {'form_postagem': form}, 'postagens')
+
+
+@gestor_required
+@require_POST
+def gestor_enviar_foto_equipe(request):
+    form = FotoEquipeForm(request.POST, request.FILES)
+    if form.is_valid():
+        foto = form.save(commit=False)
+        foto.status = StatusAprovacao.PENDENTE
+        foto.enviado_por = request.user
+        foto.save()
+        messages.success(
+            request,
+            'Foto enviada para aprovação. Ela aparecerá no carrossel da Home '
+            'assim que for avaliada.',
+        )
+        return redirect('core:gestor')
+    return gestor_painel(request, {'form_foto_equipe': form}, 'fotos_equipe')
 
 
 @gestor_required
@@ -685,6 +867,156 @@ def gestor_enviar_treinamento(request):
         )
         return redirect('core:gestor')
     return gestor_painel(request, {'form_treinamento': form}, 'treinamentos')
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Ciclo de vida de Documentos e Treinamentos (ocultar / versionar / excluir)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _no_escopo_do_gestor(request, setor_id):
+    """Superusuário gerencia tudo; gestor só o que é do próprio setor."""
+    escopo = _exigir_escopo(request)
+    return escopo is None or escopo.pk == setor_id
+
+
+@gestor_required
+@require_POST
+def gestor_documento_ocultar(request, pk):
+    documento = get_object_or_404(Documento, pk=pk)
+    if not _no_escopo_do_gestor(request, documento.setor_destino_id):
+        raise PermissionDenied('Este documento não é do seu setor.')
+    documento.oculto = not documento.oculto
+    documento.save(update_fields=['oculto'])
+    messages.success(
+        request,
+        f'Documento "{documento.titulo}" {"ocultado" if documento.oculto else "reexibido"}.',
+    )
+    return redirect(f"{reverse('core:gestor')}?aba=documentos")
+
+
+@gestor_required
+@require_POST
+def gestor_documento_nova_versao(request, pk):
+    documento = get_object_or_404(Documento, pk=pk)
+    if not _no_escopo_do_gestor(request, documento.setor_destino_id):
+        raise PermissionDenied('Este documento não é do seu setor.')
+    form = DocumentoNovaVersaoForm(request.POST, request.FILES)
+    if form.is_valid():
+        DocumentoVersaoAnterior.objects.create(
+            documento=documento, versao=documento.versao,
+            arquivo=documento.arquivo, substituido_por=request.user,
+        )
+        documento.arquivo = form.cleaned_data['arquivo']
+        documento.versao += 1
+        documento.save(update_fields=['arquivo', 'versao'])
+        messages.success(
+            request, f'Nova versão (v{documento.versao}) enviada para '
+            f'"{documento.titulo}".',
+        )
+    else:
+        messages.error(request, ' '.join(
+            e for erros in form.errors.values() for e in erros))
+    return redirect(f"{reverse('core:gestor')}?aba=documentos")
+
+
+@gestor_required
+@require_POST
+def gestor_documento_solicitar_exclusao(request, pk):
+    documento = get_object_or_404(Documento, pk=pk)
+    if not _no_escopo_do_gestor(request, documento.setor_destino_id):
+        raise PermissionDenied('Este documento não é do seu setor.')
+    documento.exclusao_solicitada = True
+    documento.exclusao_solicitada_por = request.user
+    documento.oculto = True
+    documento.save(update_fields=['exclusao_solicitada', 'exclusao_solicitada_por', 'oculto'])
+    messages.success(
+        request,
+        f'Exclusão de "{documento.titulo}" solicitada — aguardando aprovação do administrador.',
+    )
+    return redirect(f"{reverse('core:gestor')}?aba=documentos")
+
+
+@gestor_required
+@require_POST
+def gestor_documento_cancelar_exclusao(request, pk):
+    documento = get_object_or_404(Documento, pk=pk)
+    if not _no_escopo_do_gestor(request, documento.setor_destino_id):
+        raise PermissionDenied('Este documento não é do seu setor.')
+    documento.exclusao_solicitada = False
+    documento.exclusao_solicitada_por = None
+    documento.save(update_fields=['exclusao_solicitada', 'exclusao_solicitada_por'])
+    messages.success(request, f'Solicitação de exclusão de "{documento.titulo}" cancelada.')
+    return redirect(f"{reverse('core:gestor')}?aba=documentos")
+
+
+@gestor_required
+@require_POST
+def gestor_treinamento_ocultar(request, pk):
+    treinamento = get_object_or_404(Treinamento, pk=pk)
+    if not _no_escopo_do_gestor(request, treinamento.setor_id):
+        raise PermissionDenied('Este treinamento não é do seu setor.')
+    treinamento.oculto = not treinamento.oculto
+    treinamento.save(update_fields=['oculto'])
+    messages.success(
+        request,
+        f'Treinamento "{treinamento.titulo}" {"ocultado" if treinamento.oculto else "reexibido"}.',
+    )
+    return redirect(f"{reverse('core:gestor')}?aba=treinamentos")
+
+
+@gestor_required
+@require_POST
+def gestor_treinamento_nova_versao(request, pk):
+    treinamento = get_object_or_404(Treinamento, pk=pk)
+    if not _no_escopo_do_gestor(request, treinamento.setor_id):
+        raise PermissionDenied('Este treinamento não é do seu setor.')
+    form = TreinamentoNovaVersaoForm(request.POST, request.FILES)
+    if form.is_valid():
+        TreinamentoVersaoAnterior.objects.create(
+            treinamento=treinamento, versao=treinamento.versao,
+            arquivo=treinamento.arquivo, substituido_por=request.user,
+        )
+        treinamento.arquivo = form.cleaned_data['arquivo']
+        treinamento.versao += 1
+        treinamento.save(update_fields=['arquivo', 'versao'])
+        messages.success(
+            request, f'Nova versão (v{treinamento.versao}) enviada para '
+            f'"{treinamento.titulo}".',
+        )
+    else:
+        messages.error(request, ' '.join(
+            e for erros in form.errors.values() for e in erros))
+    return redirect(f"{reverse('core:gestor')}?aba=treinamentos")
+
+
+@gestor_required
+@require_POST
+def gestor_treinamento_solicitar_exclusao(request, pk):
+    treinamento = get_object_or_404(Treinamento, pk=pk)
+    if not _no_escopo_do_gestor(request, treinamento.setor_id):
+        raise PermissionDenied('Este treinamento não é do seu setor.')
+    treinamento.exclusao_solicitada = True
+    treinamento.exclusao_solicitada_por = request.user
+    treinamento.oculto = True
+    treinamento.save(update_fields=['exclusao_solicitada', 'exclusao_solicitada_por', 'oculto'])
+    messages.success(
+        request,
+        f'Exclusão de "{treinamento.titulo}" solicitada — aguardando aprovação do administrador.',
+    )
+    return redirect(f"{reverse('core:gestor')}?aba=treinamentos")
+
+
+@gestor_required
+@require_POST
+def gestor_treinamento_cancelar_exclusao(request, pk):
+    treinamento = get_object_or_404(Treinamento, pk=pk)
+    if not _no_escopo_do_gestor(request, treinamento.setor_id):
+        raise PermissionDenied('Este treinamento não é do seu setor.')
+    treinamento.exclusao_solicitada = False
+    treinamento.exclusao_solicitada_por = None
+    treinamento.save(update_fields=['exclusao_solicitada', 'exclusao_solicitada_por'])
+    messages.success(request, f'Solicitação de exclusão de "{treinamento.titulo}" cancelada.')
+    return redirect(f"{reverse('core:gestor')}?aba=treinamentos")
 
 
 # ─────────────────────────────────────────────────────────────────────────────

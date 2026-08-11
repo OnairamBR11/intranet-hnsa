@@ -42,6 +42,7 @@
     <li class="nav-item"><button class="nav-link {% if aba_ativa == 'postagens' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-postagens" type="button" role="tab"><i class="bi bi-megaphone me-1"></i>Postagens</button></li>
     <li class="nav-item"><button class="nav-link {% if aba_ativa == 'documentos' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-documentos" type="button" role="tab"><i class="bi bi-file-earmark-arrow-up me-1"></i>Documentos</button></li>
     <li class="nav-item"><button class="nav-link {% if aba_ativa == 'treinamentos' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-treinamentos" type="button" role="tab"><i class="bi bi-play-btn me-1"></i>Treinamentos</button></li>
+    <li class="nav-item"><button class="nav-link {% if aba_ativa == 'fotos_equipe' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#aba-fotos-equipe" type="button" role="tab"><i class="bi bi-images me-1"></i>Fotos da Equipe</button></li>
   </ul>
 
   <div class="tab-content">
@@ -262,7 +263,14 @@
                 </div>
                 <div class="col-md-4 field">
                   <label for="{{ form_escala.turno.id_for_label }}">Turno *</label>
-                  {{ form_escala.turno }}
+                  <div id="turno-campo-normal">
+                    {{ form_escala.turno }}
+                  </div>
+                  <div id="turno-fixo-diarista" class="d-none">
+                    <div class="turno-fixo-badge">
+                      <i class="bi bi-lock-fill"></i> Diarista — 08h às 17h (fixo)
+                    </div>
+                  </div>
                   {% for erro in form_escala.turno.errors %}<div class="text-danger" style="font-size:12px">{{ erro }}</div>{% endfor %}
                 </div>
               </div>
@@ -320,10 +328,55 @@
                   </div>
                 </div>
                 {% if escala.ativa %}<span class="badge badge-ativo">Em turno</span>{% endif %}
+                <form method="post" action="{% url 'core:gestor_escala_remover' escala.pk %}"
+                      onsubmit="return confirm('Remover este plantão de {{ escala.colaborador.nome }}?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-danger btn-sm" title="Remover plantão">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
               </div>
             {% empty %}
               <p class="empty-note">Nenhuma escala futura cadastrada.</p>
             {% endfor %}
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="intra-card elev-sm gestor-card">
+            <h2 class="gestor-card-title">Permutar plantões</h2>
+            <p class="text-muted mb-0" style="font-size:12.5px">
+              Troca o funcionário entre dois plantões já cadastrados — mantém data, horário e setor de cada um.
+            </p>
+            <form method="post" action="{% url 'core:gestor_permutar_escala' %}" class="row g-3 align-items-end">
+              {% csrf_token %}
+              <div class="col-md-5 field">
+                <label for="permuta-escala-a">Plantão 1</label>
+                <select class="form-select input" id="permuta-escala-a" name="escala_a" required>
+                  <option value="">Selecione...</option>
+                  {% for escala in escalas_futuras %}
+                  <option value="{{ escala.pk }}">
+                    {{ escala.colaborador.nome }} — {{ escala.data_inicio|date:"d/m H:i" }} às {{ escala.data_fim|date:"d/m H:i" }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-5 field">
+                <label for="permuta-escala-b">Plantão 2</label>
+                <select class="form-select input" id="permuta-escala-b" name="escala_b" required>
+                  <option value="">Selecione...</option>
+                  {% for escala in escalas_futuras %}
+                  <option value="{{ escala.pk }}">
+                    {{ escala.colaborador.nome }} — {{ escala.data_inicio|date:"d/m H:i" }} às {{ escala.data_fim|date:"d/m H:i" }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-2">
+                <button type="submit" class="btn btn-intra-primary w-100">
+                  <i class="bi bi-arrow-left-right"></i> Trocar
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </div>
@@ -380,6 +433,10 @@
           </button>
         </form>
       </div>
+      <div class="intra-card elev-sm gestor-card mt-3">
+        <h2 class="gestor-card-title">Histórico de documentos do setor</h2>
+        {% include 'core/_historico_publicacao.html' with itens=documentos_historico form_versao=form_documento_versao prefixo='doc' url_ocultar='core:gestor_documento_ocultar' url_versao='core:gestor_documento_nova_versao' url_solicitar_exclusao='core:gestor_documento_solicitar_exclusao' url_cancelar_exclusao='core:gestor_documento_cancelar_exclusao' %}
+      </div>
     </div>
 
     <!-- Treinamentos -->
@@ -395,6 +452,28 @@
           {% include 'core/_form_campos.html' with form=form_treinamento %}
           <button type="submit" class="btn btn-intra-primary align-self-start">
             Publicar Treinamento <i class="bi bi-play-btn"></i>
+          </button>
+        </form>
+      </div>
+      <div class="intra-card elev-sm gestor-card mt-3">
+        <h2 class="gestor-card-title">Histórico de treinamentos do setor</h2>
+        {% include 'core/_historico_publicacao.html' with itens=treinamentos_historico form_versao=form_treinamento_versao prefixo='trein' url_ocultar='core:gestor_treinamento_ocultar' url_versao='core:gestor_treinamento_nova_versao' url_solicitar_exclusao='core:gestor_treinamento_solicitar_exclusao' url_cancelar_exclusao='core:gestor_treinamento_cancelar_exclusao' %}
+      </div>
+    </div>
+
+    <!-- Fotos da Equipe -->
+    <div class="tab-pane fade {% if aba_ativa == 'fotos_equipe' %}show active{% endif %}" id="aba-fotos-equipe" role="tabpanel">
+      <div class="intra-card elev-sm gestor-card">
+        <h2 class="gestor-card-title">Enviar foto para o carrossel da Home</h2>
+        <p class="text-muted mb-0" style="font-size:12.5px">
+          Fotos da equipe/colaboradores, aprovadas pelo administrador, aparecem
+          em um pequeno carrossel na tela inicial do portal.
+        </p>
+        <form method="post" action="{% url 'core:gestor_enviar_foto_equipe' %}" enctype="multipart/form-data" class="d-flex flex-column gap-3">
+          {% csrf_token %}
+          {% include 'core/_form_campos.html' with form=form_foto_equipe %}
+          <button type="submit" class="btn btn-intra-primary align-self-start">
+            Enviar Foto <i class="bi bi-images"></i>
           </button>
         </form>
       </div>
@@ -439,10 +518,16 @@
       });
     }
 
+    const turnoCampoNormal = document.getElementById('turno-campo-normal');
+    const turnoFixoDiarista = document.getElementById('turno-fixo-diarista');
+
     function alternar() {
       const demanda = tipo.value === 'DEMANDA';
+      const diarista = tipo.value === 'DIARISTA';
       grupoDemanda.classList.toggle('colapsavel-oculto', !demanda);
       grupoCiclo.classList.toggle('colapsavel-oculto', demanda);
+      if (turnoCampoNormal) turnoCampoNormal.classList.toggle('d-none', diarista);
+      if (turnoFixoDiarista) turnoFixoDiarista.classList.toggle('d-none', !diarista);
     }
 
     botaoAdicionar.addEventListener('click', function () {

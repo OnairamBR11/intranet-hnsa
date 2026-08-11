@@ -5,21 +5,30 @@
 {% block content %}
 <div class="container-xl px-4 py-4">
 
+  {% if usuario_eh_gestor %}
+  <div class="d-flex justify-content-end mb-2">
+    <a href="{% url 'core:sobre_editar' %}" class="btn btn-intra-secondary btn-sm">
+      <i class="bi bi-pencil-square"></i> Editar página
+    </a>
+  </div>
+  {% endif %}
+
   <!-- Abertura -->
   <div class="sobre-hero intra-card elev-sm mb-4">
     <div class="sobre-hero-texto">
       <div class="caption-date" style="color:var(--color-accent-700)">Institucional</div>
-      <h1 style="font-size:clamp(26px,3.5vw,38px);margin:6px 0 10px">Hospital Nossa Senhora de Aparecida</h1>
-      <p style="font-size:15.5px;max-width:60ch;margin:0">
-        Cuidando de vidas com humanização, técnica e compromisso com a comunidade.
-        Conheça nossa história e a organização que mantém este hospital em movimento.
-      </p>
+      <h1 style="font-size:clamp(26px,3.5vw,38px);margin:6px 0 10px">{{ pagina.hero_titulo }}</h1>
+      <p style="font-size:15.5px;max-width:60ch;margin:0">{{ pagina.hero_texto }}</p>
     </div>
     <div class="sobre-hero-imagem">
+      {% if pagina.hero_imagem %}
+      <img src="{{ pagina.hero_imagem.url }}" alt="{{ pagina.hero_titulo }}" class="sobre-img-media">
+      {% else %}
       <div class="sobre-img-placeholder">
         <i class="bi bi-hospital"></i>
         <span>Foto da fachada do hospital</span>
       </div>
+      {% endif %}
     </div>
   </div>
 
@@ -28,29 +37,15 @@
     <div class="col-lg-7 d-flex flex-column gap-4">
       <article class="intra-card elev-sm sobre-artigo">
         <h2 class="section-title" style="font-size:22px"><i class="bi bi-book me-2" style="color:var(--color-accent-700)"></i>Nossa História</h2>
-        <p>
-          Fundado com a missão de acolher e cuidar, o Hospital Nossa Senhora de
-          Aparecida nasceu do esforço conjunto da comunidade e de profissionais
-          dedicados à saúde. Desde o início, o compromisso foi o mesmo: oferecer
-          atendimento humanizado sem abrir mão da técnica e da segurança do
-          paciente.
-        </p>
-        <p>
-          Ao longo dos anos, o hospital ampliou suas alas, modernizou o centro
-          cirúrgico e consolidou o atendimento de urgência e emergência como
-          referência para a região. Esse crescimento acompanhou a própria
-          comunidade que o hospital atende, sempre com o cuidado com as pessoas
-          como ponto de partida.
-        </p>
+        {{ pagina.historia_texto|linebreaks }}
+        {% if pagina.historia_imagem %}
+        <img src="{{ pagina.historia_imagem.url }}" alt="Acervo histórico" class="sobre-img-media">
+        {% else %}
         <div class="sobre-img-placeholder sobre-img-media">
           <i class="bi bi-images"></i>
           <span>Linha do tempo / acervo histórico</span>
         </div>
-        <p>
-          Hoje, a equipe multiprofissional do hospital atua de forma integrada —
-          da recepção à alta — para que cada paciente seja tratado com a
-          dignidade que merece.
-        </p>
+        {% endif %}
       </article>
 
       <article class="intra-card elev-sm sobre-artigo">
@@ -58,15 +53,15 @@
         <div class="row g-3">
           <div class="col-md-4">
             <h3 style="font-size:15px" class="mb-1">Missão</h3>
-            <p style="font-size:13.5px" class="mb-0">Promover saúde com excelência e humanização.</p>
+            <p style="font-size:13.5px" class="mb-0">{{ pagina.missao }}</p>
           </div>
           <div class="col-md-4">
             <h3 style="font-size:15px" class="mb-1">Visão</h3>
-            <p style="font-size:13.5px" class="mb-0">Ser referência regional em cuidado integral.</p>
+            <p style="font-size:13.5px" class="mb-0">{{ pagina.visao }}</p>
           </div>
           <div class="col-md-4">
             <h3 style="font-size:15px" class="mb-1">Valores</h3>
-            <p style="font-size:13.5px" class="mb-0">Ética, acolhimento, segurança do paciente e melhoria contínua.</p>
+            <p style="font-size:13.5px" class="mb-0">{{ pagina.valores }}</p>
           </div>
         </div>
       </article>
@@ -76,26 +71,15 @@
     <div class="col-lg-5 d-flex flex-column gap-4">
       <article class="intra-card elev-sm sobre-artigo">
         <h2 class="section-title" style="font-size:22px"><i class="bi bi-building me-2" style="color:var(--color-accent-700)"></i>OSS Hospital Tricentenário</h2>
+        {% if pagina.oss_imagem %}
+        <img src="{{ pagina.oss_imagem.url }}" alt="OSS Hospital Tricentenário" class="sobre-img-media">
+        {% else %}
         <div class="sobre-img-placeholder sobre-img-media">
           <i class="bi bi-building"></i>
           <span>Logo / sede da OSS</span>
         </div>
-        <p>
-          A Organização Social de Saúde <strong>Hospital Tricentenário</strong> é
-          a entidade gestora responsável pela administração desta unidade, unindo
-          gestão profissional e vocação pública a serviço da comunidade.
-        </p>
-        <p>
-          Com foco em resultados assistenciais e transparência, a OSS coordena
-          investimentos, contratos de gestão e programas de qualidade que
-          sustentam o dia a dia do hospital.
-        </p>
-        <ul style="font-size:13.5px;margin:0;padding-left:18px">
-          <li>Gestão de contratos e metas assistenciais</li>
-          <li>Programas de qualidade e segurança do paciente</li>
-          <li>Capacitação continuada das equipes</li>
-          <li>Prestação de contas e transparência</li>
-        </ul>
+        {% endif %}
+        {{ pagina.oss_texto|linebreaks }}
       </article>
 
       <article class="intra-card elev-sm sobre-artigo" style="background:var(--color-accent-100)">

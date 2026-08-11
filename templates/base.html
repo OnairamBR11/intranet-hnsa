@@ -67,6 +67,9 @@
             {% if usuario_eh_gestor or user.is_superuser %}
               <li><a class="dropdown-item" href="{% url 'core:aprovacoes' %}"><i class="bi bi-check2-square me-2"></i>Aprovações</a></li>
             {% endif %}
+            {% if usuario_eh_ti %}
+              <li><a class="dropdown-item" href="{% url 'core:ti_ferramentas' %}"><i class="bi bi-hdd-network me-2"></i>Ferramentas de TI</a></li>
+            {% endif %}
             {% if user.is_staff %}
               <li><a class="dropdown-item" href="/admin/"><i class="bi bi-gear me-2"></i>Administração</a></li>
             {% endif %}
@@ -107,6 +110,9 @@
     {% if usuario_eh_gestor %}
       <a href="{% url 'core:gestor' %}" {% if rota == 'gestor' %}class="active"{% endif %}><i class="bi bi-clipboard-data"></i>Painel do Gestor</a>
     {% endif %}
+    {% if usuario_eh_ti %}
+      <a href="{% url 'core:ti_ferramentas' %}" {% if rota == 'ti_ferramentas' %}class="active"{% endif %}><i class="bi bi-hdd-network"></i>Ferramentas de TI</a>
+    {% endif %}
       </div>
     </div>
   </nav>
@@ -144,6 +150,11 @@
               <label for="sugestao-setor">Setor (opcional)</label>
               <input class="input" id="sugestao-setor" name="setor" maxlength="100"
                      placeholder="Ex.: Enfermagem, Recepção, Farmácia...">
+            </div>
+            <div class="field">
+              <label for="sugestao-email">E-mail (opcional)</label>
+              <input type="email" class="input" id="sugestao-email" name="email"
+                     placeholder="Para receber um retorno sobre sua sugestão">
             </div>
             <div class="field">
               <label for="sugestao-mensagem">Descreva sua ideia ou sugestão</label>

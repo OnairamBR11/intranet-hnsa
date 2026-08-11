@@ -18,6 +18,26 @@ def validar_tamanho_video(arquivo):
         raise ValidationError(f'O vídeo deve ter no máximo {LIMITE_VIDEO_MB} MB.')
 
 
+def padronizar_imagem_carrossel(caminho):
+    """Redimensiona e recorta a imagem (no disco) para o tamanho padrão do
+    carrossel — compartilhado por Postagem e FotoEquipe."""
+    try:
+        with Image.open(caminho) as img:
+            if img.size == TAMANHO_CARROSSEL:
+                return
+            img = ImageOps.exif_transpose(img)
+            if img.mode not in ('RGB', 'RGBA'):
+                img = img.convert('RGB')
+            ajustada = ImageOps.fit(
+                img, TAMANHO_CARROSSEL,
+                method=Image.Resampling.LANCZOS, centering=(0.5, 0.5),
+            )
+            ajustada.save(caminho, quality=88)
+    except (FileNotFoundError, OSError):
+        # Imagem inacessível ou corrompida: mantém o arquivo original.
+        pass
+
+
 class StatusAprovacao(models.TextChoices):
     """Fluxo de governança dos conteúdos enviados ao portal."""
     PENDENTE = 'PENDENTE', 'Pendente'
@@ -86,27 +106,40 @@ class Postagem(models.Model):
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        self._padronizar_imagem()
+        if self.imagem:
+            padronizar_imagem_carrossel(self.imagem.path)
 
-    def _padronizar_imagem(self):
-        """Redimensiona e recorta a imagem para o tamanho padrão do carrossel."""
-        if not self.imagem:
-            return
-        try:
-            with Image.open(self.imagem.path) as img:
-                if img.size == TAMANHO_CARROSSEL:
-                    return
-                img = ImageOps.exif_transpose(img)
-                if img.mode not in ('RGB', 'RGBA'):
-                    img = img.convert('RGB')
-                ajustada = ImageOps.fit(
-                    img, TAMANHO_CARROSSEL,
-                    method=Image.Resampling.LANCZOS, centering=(0.5, 0.5),
-                )
-                ajustada.save(self.imagem.path, quality=88)
-        except (FileNotFoundError, OSError):
-            # Imagem inacessível ou corrompida: mantém o arquivo original.
-            pass
+
+class FotoEquipe(models.Model):
+    """Foto enviada por um gestor para o carrossel de equipe da Home."""
+
+    imagem = models.ImageField('Foto', upload_to='fotos_equipe/')
+    legenda = models.CharField(
+        'Legenda (opcional)', max_length=200, blank=True,
+        help_text='Ex.: nome do colaborador, do setor ou da ocasião.',
+    )
+    data_envio = models.DateTimeField('Data de envio', auto_now_add=True)
+    status = models.CharField('Status de aprovação', max_length=10,
+                              choices=StatusAprovacao.choices,
+                              default=StatusAprovacao.PENDENTE, db_index=True)
+    enviado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Enviado por',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='fotos_equipe_enviadas',
+    )
+
+    class Meta:
+        verbose_name = 'Foto da Equipe'
+        verbose_name_plural = 'Fotos da Equipe'
+        ordering = ['-data_envio']
+
+    def __str__(self):
+        return self.legenda or f'Foto da equipe #{self.pk}'
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.imagem:
+            padronizar_imagem_carrossel(self.imagem.path)
 
 
 class LinkRapido(models.Model):
@@ -126,6 +159,82 @@ class LinkRapido(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+class PaginaSobre(models.Model):
+    """Conteúdo editável da página /sobre/ — registro único (singleton)."""
+
+    hero_titulo = models.CharField(
+        'Título de abertura', max_length=200,
+        default='Hospital Nossa Senhora de Aparecida',
+    )
+    hero_texto = models.TextField(
+        'Texto de abertura',
+        default='Cuidando de vidas com humanização, técnica e compromisso com '
+                'a comunidade. Conheça nossa história e a organização que '
+                'mantém este hospital em movimento.',
+    )
+    hero_imagem = models.ImageField(
+        'Foto da fachada', upload_to='sobre/', null=True, blank=True,
+    )
+    historia_texto = models.TextField(
+        'Nossa história', default=(
+            'Fundado com a missão de acolher e cuidar, o Hospital Nossa Senhora de '
+            'Aparecida nasceu do esforço conjunto da comunidade e de profissionais '
+            'dedicados à saúde. Desde o início, o compromisso foi o mesmo: oferecer '
+            'atendimento humanizado sem abrir mão da técnica e da segurança do '
+            'paciente.\n\n'
+            'Ao longo dos anos, o hospital ampliou suas alas, modernizou o centro '
+            'cirúrgico e consolidou o atendimento de urgência e emergência como '
+            'referência para a região.\n\n'
+            'Hoje, a equipe multiprofissional do hospital atua de forma integrada — '
+            'da recepção à alta — para que cada paciente seja tratado com a '
+            'dignidade que merece.'
+        ),
+        help_text='Um parágrafo por linha em branco.',
+    )
+    historia_imagem = models.ImageField(
+        'Foto do acervo histórico', upload_to='sobre/', null=True, blank=True,
+    )
+    missao = models.TextField('Missão', default='Promover saúde com excelência e humanização.')
+    visao = models.TextField('Visão', default='Ser referência regional em cuidado integral.')
+    valores = models.TextField(
+        'Valores',
+        default='Ética, acolhimento, segurança do paciente e melhoria contínua.',
+    )
+    oss_texto = models.TextField(
+        'Sobre a OSS mantenedora', default=(
+            'A Organização Social de Saúde Hospital Tricentenário é a entidade '
+            'gestora responsável pela administração desta unidade, unindo gestão '
+            'profissional e vocação pública a serviço da comunidade.\n\n'
+            'Com foco em resultados assistenciais e transparência, a OSS coordena '
+            'investimentos, contratos de gestão e programas de qualidade que '
+            'sustentam o dia a dia do hospital.'
+        ),
+        help_text='Um parágrafo por linha em branco.',
+    )
+    oss_imagem = models.ImageField(
+        'Logo/sede da OSS', upload_to='sobre/', null=True, blank=True,
+    )
+    atualizado_em = models.DateTimeField('Última atualização', auto_now=True)
+    atualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Atualizado por',
+        on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+
+    class Meta:
+        verbose_name = 'Página Sobre'
+        verbose_name_plural = 'Página Sobre'
+
+    def __str__(self):
+        return 'Conteúdo da página /sobre/'
+
+    @classmethod
+    def carregar(cls):
+        """Sempre há exatamente um registro — cria com os valores padrão na
+        primeira vez que a página for acessada."""
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
 
 
 class Colaborador(models.Model):
@@ -320,6 +429,10 @@ class Escala(models.Model):
 class Sugestao(models.Model):
     nome_remetente = models.CharField('Nome (opcional)', max_length=150, blank=True, null=True)
     setor = models.CharField('Setor', max_length=100, blank=True)
+    email = models.EmailField(
+        'E-mail (opcional)', blank=True,
+        help_text='Só é usado para dar retorno sobre a sugestão, se informado.',
+    )
     mensagem = models.TextField('Mensagem')
     data_envio = models.DateTimeField('Data de envio', auto_now_add=True)
 
@@ -386,6 +499,17 @@ class Documento(models.Model):
         on_delete=models.SET_NULL, null=True, blank=True,
         related_name='documentos_enviados',
     )
+    oculto = models.BooleanField(
+        'Oculto da listagem pública', default=False,
+        help_text='Some da listagem pública sem apagar o documento nem seu histórico.',
+    )
+    versao = models.PositiveIntegerField('Versão', default=1)
+    exclusao_solicitada = models.BooleanField('Exclusão solicitada', default=False)
+    exclusao_solicitada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Exclusão solicitada por',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='documentos_exclusao_solicitada',
+    )
 
     class Meta:
         verbose_name = 'Documento'
@@ -396,13 +520,53 @@ class Documento(models.Model):
         return f'{self.get_categoria_display()} — {self.titulo}'
 
 
+class DocumentoVersaoAnterior(models.Model):
+    """Arquivo substituído ao enviar uma nova versão de um Documento."""
+
+    documento = models.ForeignKey(
+        Documento, verbose_name='Documento', on_delete=models.CASCADE,
+        related_name='versoes_anteriores',
+    )
+    versao = models.PositiveIntegerField('Versão')
+    arquivo = models.FileField('Arquivo', upload_to='documentos/versoes/')
+    data_substituicao = models.DateTimeField('Data da substituição', auto_now_add=True)
+    substituido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Substituído por',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+',
+    )
+
+    class Meta:
+        verbose_name = 'Versão anterior de documento'
+        verbose_name_plural = 'Versões anteriores de documentos'
+        ordering = ['-versao']
+
+    def __str__(self):
+        return f'{self.documento.titulo} — v{self.versao}'
+
+
 class Treinamento(models.Model):
+    class Categoria(models.TextChoices):
+        FARMACIA = 'FARMACIA', 'Farmácia'
+        MEDICOS = 'MEDICOS', 'Médicos'
+        ENFERMEIROS = 'ENFERMEIROS', 'Enfermeiros'
+        TECNICOS = 'TECNICOS', 'Técnicos'
+        GESTAO = 'GESTAO', 'Gestão'
+        OPERACIONAIS = 'OPERACIONAIS', 'Operacionais'
+        TI = 'TI', 'TI'
+        MULTIDISCIPLINAR = 'MULTIDISCIPLINAR', 'Multidisciplinar'
+
     titulo = models.CharField('Título', max_length=200)
-    setor = models.ForeignKey(
-        Setor, verbose_name='Setor',
-        on_delete=models.PROTECT,
-        related_name='treinamentos',
+    categoria = models.CharField(
+        'Categoria', max_length=20, choices=Categoria.choices,
+        default=Categoria.MULTIDISCIPLINAR, db_index=True,
         help_text='Biblioteca de conteúdo em que o vídeo será publicado.',
+    )
+    setor = models.ForeignKey(
+        Setor, verbose_name='Setor (opcional)',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='treinamentos',
+        help_text='Vínculo opcional com um setor específico, além da categoria.',
     )
     descricao = models.TextField('Descrição')
     arquivo = models.FileField(
@@ -423,6 +587,17 @@ class Treinamento(models.Model):
         on_delete=models.SET_NULL, null=True, blank=True,
         related_name='treinamentos_enviados',
     )
+    oculto = models.BooleanField(
+        'Oculto da listagem pública', default=False,
+        help_text='Some da listagem pública sem apagar o vídeo nem seu histórico.',
+    )
+    versao = models.PositiveIntegerField('Versão', default=1)
+    exclusao_solicitada = models.BooleanField('Exclusão solicitada', default=False)
+    exclusao_solicitada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Exclusão solicitada por',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='treinamentos_exclusao_solicitada',
+    )
 
     class Meta:
         verbose_name = 'Treinamento'
@@ -431,6 +606,58 @@ class Treinamento(models.Model):
 
     def __str__(self):
         return self.titulo
+
+
+class TreinamentoVersaoAnterior(models.Model):
+    """Arquivo substituído ao enviar uma nova versão de um Treinamento."""
+
+    treinamento = models.ForeignKey(
+        Treinamento, verbose_name='Treinamento', on_delete=models.CASCADE,
+        related_name='versoes_anteriores',
+    )
+    versao = models.PositiveIntegerField('Versão')
+    arquivo = models.FileField('Arquivo', upload_to='treinamentos/versoes/')
+    data_substituicao = models.DateTimeField('Data da substituição', auto_now_add=True)
+    substituido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Substituído por',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+',
+    )
+
+    class Meta:
+        verbose_name = 'Versão anterior de treinamento'
+        verbose_name_plural = 'Versões anteriores de treinamentos'
+        ordering = ['-versao']
+
+    def __str__(self):
+        return f'{self.treinamento.titulo} — v{self.versao}'
+
+
+class FerramentaTI(models.Model):
+    """Instaladores e programas de uso interno da equipe de TI.
+
+    Sem fluxo de aprovação: conteúdo restrito ao grupo TI, que já é
+    responsável por ele — visível e gerenciável apenas por quem tem acesso.
+    """
+
+    nome = models.CharField('Nome', max_length=150)
+    descricao = models.TextField('Descrição', blank=True)
+    versao = models.CharField('Versão', max_length=30, blank=True)
+    arquivo = models.FileField('Arquivo', upload_to='ti_ferramentas/')
+    data_atualizacao = models.DateTimeField('Data de atualização', auto_now=True)
+    enviado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Enviado por',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ferramentas_ti_enviadas',
+    )
+
+    class Meta:
+        verbose_name = 'Ferramenta de TI'
+        verbose_name_plural = 'Ferramentas de TI'
+        ordering = ['nome']
+
+    def __str__(self):
+        return f'{self.nome} ({self.versao})' if self.versao else self.nome
 
 
 class Notificacao(models.Model):
@@ -474,6 +701,10 @@ class MensagemOuvidoria(models.Model):
     prioridade = models.CharField('Prioridade', max_length=6,
                                   choices=Prioridade.choices,
                                   default=Prioridade.MEDIA)
+    email = models.EmailField(
+        'E-mail (opcional, para retorno)', blank=True,
+        help_text='Deixe em branco para manter a manifestação totalmente anônima.',
+    )
     mensagem = models.TextField('Mensagem')
     data_envio = models.DateTimeField('Data de envio', auto_now_add=True)
 

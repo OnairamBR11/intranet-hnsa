@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ categoria_rotulo }} — Treinamentos — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <a href="{% url 'core:treinamentos' %}" class="assistir-voltar mb-2">
+    <i class="bi bi-arrow-left"></i> Todas as bibliotecas
+  </a>
+  <div class="d-flex align-items-center gap-2 mb-1">
+    <i class="bi bi-collection-play" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">{{ categoria_rotulo }}</h1>
+    <span class="badge badge-neutro">{{ treinamentos|length }} vídeo{{ treinamentos|length|pluralize }}</span>
+  </div>
+  <p class="text-muted mb-3" style="font-size:13px">
+    Clique em um vídeo para assisti-lo em tela expandida.
+  </p>
+
+  {% if treinamentos %}
+  <div class="treinos-toolbar">
+    <div class="position-relative treinos-busca">
+      <i class="bi bi-search position-absolute" style="left:11px;top:50%;transform:translateY(-50%);color:var(--color-neutral-600);font-size:13px"></i>
+      <input id="filtro-treinos" class="input" style="padding-left:34px"
+             placeholder="Buscar por título ou descrição..." autocomplete="off">
+    </div>
+  </div>
+
+  <div class="treinos-grid" id="grid-treinos">
+    {% for treinamento in treinamentos %}
+    <button type="button" class="treino-card"
+            data-busca="{{ treinamento.titulo|lower }} {{ treinamento.descricao|lower }}"
+            data-arquivo="{{ treinamento.arquivo.url }}"
+            data-titulo="{{ treinamento.titulo }}"
+            data-descricao="{{ treinamento.descricao }}"
+            data-meta="{{ treinamento.get_categoria_display }}{% if treinamento.setor %} · {{ treinamento.setor.nome }}{% endif %} · {{ treinamento.data_publicacao|date:'d/m/Y' }}"
+            data-bs-toggle="modal" data-bs-target="#modalVideo">
+      <div class="treino-thumb">
+        <span class="thumb-rotulo">{{ treinamento.get_categoria_display }}</span>
+        <span class="treino-play"><i class="bi bi-play-circle-fill"></i></span>
+      </div>
+      <div class="treino-info">
+        <span class="treino-titulo">{{ treinamento.titulo }}</span>
+        <span class="treino-meta">{{ treinamento.data_publicacao|date:"d/m/Y" }}{% if treinamento.setor %} · {{ treinamento.setor.nome }}{% endif %}</span>
+      </div>
+    </button>
+    {% endfor %}
+  </div>
+  <p class="empty-note d-none" id="treinos-vazio">Nenhum treinamento encontrado.</p>
+  {% else %}
+  <div class="intra-card elev-sm text-center py-5 mx-auto" style="max-width:480px">
+    <i class="bi bi-camera-video" style="font-size:32px;color:var(--color-accent-700)"></i>
+    <p class="empty-note py-0">Nenhum vídeo publicado nesta biblioteca ainda.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Modal: vídeo expandido -->
+<div class="modal fade" id="modalVideo" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content modal-video-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-video-titulo" style="font-size:17px"></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="assistir-player">
+          <video id="modal-video-player" controls playsinline preload="metadata"></video>
+        </div>
+        <div class="p-3">
+          <div class="treino-meta mb-1" id="modal-video-meta"></div>
+          <div id="modal-video-descricao" style="font-size:13px;line-height:1.6"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Busca client-side dentro da biblioteca
+  (function () {
+    const grid = document.getElementById('grid-treinos');
+    const vazio = document.getElementById('treinos-vazio');
+    const filtro = document.getElementById('filtro-treinos');
+    if (!grid || !filtro) return;
+    const cartoes = Array.from(grid.querySelectorAll('.treino-card'));
+
+    filtro.addEventListener('input', function () {
+      const q = this.value.trim().toLowerCase();
+      let visiveis = 0;
+      cartoes.forEach(function (cartao) {
+        const corresponde = !q || cartao.dataset.busca.includes(q);
+        cartao.classList.toggle('d-none', !corresponde);
+        if (corresponde) visiveis++;
+      });
+      if (vazio) vazio.classList.toggle('d-none', visiveis > 0);
+    });
+
+    const termoUrl = new URLSearchParams(window.location.search).get('q');
+    if (termoUrl) {
+      filtro.value = termoUrl;
+      filtro.dispatchEvent(new Event('input'));
+    }
+  })();
+
+  // Modal: carrega o vídeo clicado, toca ao abrir e para ao fechar
+  (function () {
+    const modal = document.getElementById('modalVideo');
+    if (!modal) return;
+    const player = document.getElementById('modal-video-player');
+    const titulo = document.getElementById('modal-video-titulo');
+    const meta = document.getElementById('modal-video-meta');
+    const descricao = document.getElementById('modal-video-descricao');
+
+    modal.addEventListener('show.bs.modal', function (evento) {
+      const cartao = evento.relatedTarget;
+      if (!cartao) return;
+      titulo.textContent = cartao.dataset.titulo;
+      meta.textContent = cartao.dataset.meta;
+      descricao.textContent = cartao.dataset.descricao;
+      player.src = cartao.dataset.arquivo;
+    });
+    modal.addEventListener('shown.bs.modal', function () {
+      player.play().catch(function () {});
+    });
+    modal.addEventListener('hidden.bs.modal', function () {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+    });
+  })();
+</script>
+{% endblock %}

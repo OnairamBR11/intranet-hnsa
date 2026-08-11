@@ -45,7 +45,9 @@
         </div>
         <p class="mb-0" style="font-size:12.5px">
           O formulário ao lado não registra login, nome, IP ou qualquer dado que
-          identifique você. Sua manifestação é lida apenas pela administração.
+          identifique você. O campo de e-mail é 100% opcional — só existe para
+          quem quiser receber um retorno; quem deixar em branco continua
+          totalmente anônimo. Sua manifestação é lida apenas pela administração.
         </p>
       </div>
     </div>
@@ -70,6 +72,10 @@
               <label for="{{ form.prioridade.id_for_label }}">Prioridade *</label>
               {{ form.prioridade }}
             </div>
+          </div>
+          <div class="field">
+            <label for="{{ form.email.id_for_label }}">E-mail (opcional, para retorno)</label>
+            {{ form.email }}
           </div>
           <div class="field">
             <label for="{{ form.mensagem.id_for_label }}">Mensagem *</label>

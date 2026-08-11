@@ -5,7 +5,7 @@
     <input type="hidden" name="pk" value="{{ pk }}">
     <input type="hidden" name="decisao" value="APROVADO">
     <button type="submit" class="btn btn-intra-primary btn-sm">
-      <i class="bi bi-check-lg"></i> Aprovar
+      <i class="bi bi-check-lg"></i> {{ rotulo_aprovar|default:'Aprovar' }}
     </button>
   </form>
   <form method="post" action="{% url 'core:aprovacoes_decidir' %}">
@@ -14,7 +14,7 @@
     <input type="hidden" name="pk" value="{{ pk }}">
     <input type="hidden" name="decisao" value="REPROVADO">
     <button type="submit" class="btn btn-danger btn-sm">
-      <i class="bi bi-x-lg"></i> Reprovar
+      <i class="bi bi-x-lg"></i> {{ rotulo_reprovar|default:'Reprovar' }}
     </button>
   </form>
 </div>

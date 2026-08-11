@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block title %}Editar Página Sobre — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+    <i class="bi bi-pencil-square" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Editar Página "Sobre"</h1>
+    <a href="{% url 'core:sobre' %}" class="btn btn-intra-secondary btn-sm ms-auto">
+      <i class="bi bi-eye"></i> Ver página
+    </a>
+  </div>
+
+  <div class="intra-card elev-sm gestor-card" style="max-width:760px">
+    <form method="post" enctype="multipart/form-data" class="d-flex flex-column gap-3">
+      {% csrf_token %}
+      {% include 'core/_form_campos.html' with form=form %}
+      <button type="submit" class="btn btn-intra-primary align-self-start">
+        Salvar alterações <i class="bi bi-check-lg"></i>
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -4,9 +4,9 @@ from datetime import date, datetime, time, timedelta
 from django import forms
 from django.utils import timezone
 
-from .models import (Colaborador, Documento, Escala, MensagemOuvidoria,
-                     Postagem, Setor, SolicitacaoAcessoMV, TransferenciaSetor,
-                     Treinamento)
+from .models import (Colaborador, Documento, Escala, FerramentaTI, FotoEquipe,
+                     MensagemOuvidoria, PaginaSobre, Postagem, Setor,
+                     SolicitacaoAcessoMV, TransferenciaSetor, Treinamento)
 
 
 def _estilizar(campos):
@@ -118,10 +118,12 @@ class EscalaAutomaticaForm(forms.Form):
     TIPO_12X36 = '12X36'
     TIPO_12X60 = '12X60'
     TIPO_DEMANDA = 'DEMANDA'
+    TIPO_DIARISTA = 'DIARISTA'
     TIPOS = (
         (TIPO_12X36, '12x36 (trabalha 12h, folga 36h)'),
         (TIPO_12X60, '12x60 (trabalha 12h, folga 60h)'),
         (TIPO_DEMANDA, 'Sob demanda / dias específicos'),
+        (TIPO_DIARISTA, 'Diarista (seg. a sex., 08h às 17h)'),
     )
     TURNOS = (
         ('DIURNO', 'Diurno (07h às 19h)'),
@@ -184,7 +186,7 @@ class EscalaAutomaticaForm(forms.Form):
                     'Médicos devem ser escalados na Escala Médica.',
                 )
 
-        if tipo in self.CICLO_DIAS:
+        if tipo in self.CICLO_DIAS or tipo == self.TIPO_DIARISTA:
             data_inicial = dados.get('data_inicial')
             mes_texto = (dados.get('mes_referencia') or '').strip()
             if not data_inicial:
@@ -228,6 +230,12 @@ class EscalaAutomaticaForm(forms.Form):
         inicio = datetime.combine(dia, hora_inicio, tzinfo=tz)
         return inicio, inicio + timedelta(hours=12)
 
+    def _janela_diarista(self, dia):
+        """Diarista: turno comercial fixo, 08h às 17h — o campo turno é ignorado."""
+        tz = timezone.get_current_timezone()
+        inicio = datetime.combine(dia, time(8, 0), tzinfo=tz)
+        return inicio, inicio + timedelta(hours=9)
+
     def gerar_escalas(self):
         """Monta (sem salvar) a lista de Escalas conforme o tipo escolhido."""
         dados = self.cleaned_data
@@ -241,12 +249,23 @@ class EscalaAutomaticaForm(forms.Form):
             while dia <= ultimo_dia:
                 dias.append(dia)
                 dia += passo
+            janela = self._janela_do_turno
+        elif tipo == self.TIPO_DIARISTA:
+            ultimo_dia = date(dados['ano'], dados['mes'],
+                              calendar.monthrange(dados['ano'], dados['mes'])[1])
+            dias, dia = [], dados['data_inicial']
+            while dia <= ultimo_dia:
+                if dia.weekday() < 5:  # segunda(0) a sexta(4)
+                    dias.append(dia)
+                dia += timedelta(days=1)
+            janela = self._janela_diarista
         else:
             dias = dados['lista_datas']
+            janela = self._janela_do_turno
 
         escalas = []
         for dia in dias:
-            inicio, fim = self._janela_do_turno(dia)
+            inicio, fim = janela(dia)
             escalas.append(Escala(
                 colaborador=dados['colaborador'], setor=dados['setor'],
                 categoria=dados['categoria'],
@@ -271,6 +290,18 @@ class PostagemGestorForm(forms.ModelForm):
         _estilizar(self.fields)
 
 
+class FotoEquipeForm(forms.ModelForm):
+    """Foto enviada pelo gestor para o carrossel de equipe da Home."""
+
+    class Meta:
+        model = FotoEquipe
+        fields = ['legenda', 'imagem']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _estilizar(self.fields)
+
+
 class DocumentoForm(forms.ModelForm):
     class Meta:
         model = Documento
@@ -285,9 +316,50 @@ class DocumentoForm(forms.ModelForm):
 class TreinamentoForm(forms.ModelForm):
     class Meta:
         model = Treinamento
-        fields = ['titulo', 'setor', 'descricao', 'arquivo']
+        fields = ['titulo', 'categoria', 'setor', 'descricao', 'arquivo']
         widgets = {
             'descricao': forms.Textarea(attrs={'rows': 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['setor'].required = False
+        self.fields['setor'].empty_label = 'Nenhum (só a categoria)'
+        _estilizar(self.fields)
+
+
+class DocumentoNovaVersaoForm(forms.ModelForm):
+    """Só o arquivo — reaproveita os validators do campo para a nova versão."""
+
+    class Meta:
+        model = Documento
+        fields = ['arquivo']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _estilizar(self.fields)
+
+
+class TreinamentoNovaVersaoForm(forms.ModelForm):
+    """Só o arquivo — reaproveita os validators do campo para a nova versão."""
+
+    class Meta:
+        model = Treinamento
+        fields = ['arquivo']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _estilizar(self.fields)
+
+
+class FerramentaTIForm(forms.ModelForm):
+    """Upload de instaladores/programas de uso interno da equipe de TI."""
+
+    class Meta:
+        model = FerramentaTI
+        fields = ['nome', 'descricao', 'versao', 'arquivo']
+        widgets = {
+            'descricao': forms.Textarea(attrs={'rows': 2}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -329,11 +401,11 @@ class CompletarColaboradorForm(forms.Form):
 
 
 class OuvidoriaForm(forms.ModelForm):
-    """Manifestação anônima — nenhum dado do usuário é coletado."""
+    """Manifestação anônima — e-mail é opcional e só serve para dar retorno."""
 
     class Meta:
         model = MensagemOuvidoria
-        fields = ['tipologia', 'setor_relacionado', 'prioridade', 'mensagem']
+        fields = ['tipologia', 'setor_relacionado', 'prioridade', 'email', 'mensagem']
         widgets = {
             'mensagem': forms.Textarea(attrs={
                 'rows': 5,
@@ -345,4 +417,27 @@ class OuvidoriaForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['setor_relacionado'].empty_label = 'Não sei / não se aplica'
+        _estilizar(self.fields)
+
+
+class PaginaSobreForm(forms.ModelForm):
+    class Meta:
+        model = PaginaSobre
+        fields = [
+            'hero_titulo', 'hero_texto', 'hero_imagem',
+            'historia_texto', 'historia_imagem',
+            'missao', 'visao', 'valores',
+            'oss_texto', 'oss_imagem',
+        ]
+        widgets = {
+            'hero_texto': forms.Textarea(attrs={'rows': 3}),
+            'historia_texto': forms.Textarea(attrs={'rows': 6}),
+            'missao': forms.Textarea(attrs={'rows': 2}),
+            'visao': forms.Textarea(attrs={'rows': 2}),
+            'valores': forms.Textarea(attrs={'rows': 2}),
+            'oss_texto': forms.Textarea(attrs={'rows': 5}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         _estilizar(self.fields)

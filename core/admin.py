@@ -1,9 +1,10 @@
 from django.contrib import admin
 
-from .models import (Colaborador, Documento, Escala, LinkRapido,
-                     MensagemOuvidoria, Notificacao, PerfilGestor, Postagem,
-                     Ramal, Setor, SolicitacaoAcessoMV, Sugestao,
-                     TransferenciaSetor, Treinamento)
+from .models import (Colaborador, Documento, DocumentoVersaoAnterior, Escala,
+                     FerramentaTI, FotoEquipe, LinkRapido, MensagemOuvidoria,
+                     Notificacao, PaginaSobre, PerfilGestor, Postagem, Ramal,
+                     Setor, SolicitacaoAcessoMV, Sugestao, TransferenciaSetor,
+                     Treinamento, TreinamentoVersaoAnterior)
 
 admin.site.site_header = 'Intranet — Hospital Nossa Senhora de Aparecida'
 admin.site.site_title = 'Intranet HNSA'
@@ -23,6 +24,14 @@ class PostagemAdmin(admin.ModelAdmin):
     def aprovar_postagens(self, request, queryset):
         atualizadas = queryset.update(status=Postagem.Status.APROVADA)
         self.message_user(request, f'{atualizadas} postagem(ns) aprovada(s).')
+
+
+@admin.register(FotoEquipe)
+class FotoEquipeAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'enviado_por', 'data_envio', 'status')
+    list_filter = ('status', 'data_envio')
+    search_fields = ('legenda',)
+    list_editable = ('status',)
 
 
 @admin.register(LinkRapido)
@@ -88,10 +97,10 @@ class EscalaAdmin(admin.ModelAdmin):
 
 @admin.register(Sugestao)
 class SugestaoAdmin(admin.ModelAdmin):
-    list_display = ('nome_remetente', 'setor', 'data_envio')
+    list_display = ('nome_remetente', 'setor', 'email', 'data_envio')
     list_filter = ('setor', 'data_envio')
-    search_fields = ('nome_remetente', 'setor', 'mensagem')
-    readonly_fields = ('nome_remetente', 'setor', 'mensagem', 'data_envio')
+    search_fields = ('nome_remetente', 'setor', 'email', 'mensagem')
+    readonly_fields = ('nome_remetente', 'setor', 'email', 'mensagem', 'data_envio')
     date_hierarchy = 'data_envio'
 
     def has_add_permission(self, request):
@@ -110,18 +119,41 @@ class RamalAdmin(admin.ModelAdmin):
 @admin.register(Documento)
 class DocumentoAdmin(admin.ModelAdmin):
     list_display = ('titulo', 'categoria', 'setor_destino', 'solicitante',
-                    'data_atualizacao', 'status')
-    list_filter = ('status', 'categoria', 'setor_destino', 'data_atualizacao')
+                    'data_atualizacao', 'status', 'versao', 'oculto',
+                    'exclusao_solicitada')
+    list_filter = ('status', 'categoria', 'setor_destino', 'oculto',
+                   'exclusao_solicitada', 'data_atualizacao')
     search_fields = ('titulo',)
     list_editable = ('status',)
 
 
+@admin.register(DocumentoVersaoAnterior)
+class DocumentoVersaoAnteriorAdmin(admin.ModelAdmin):
+    list_display = ('documento', 'versao', 'substituido_por', 'data_substituicao')
+    list_filter = ('data_substituicao',)
+
+
 @admin.register(Treinamento)
 class TreinamentoAdmin(admin.ModelAdmin):
-    list_display = ('titulo', 'setor', 'solicitante', 'data_publicacao', 'status')
-    list_filter = ('status', 'setor', 'data_publicacao')
+    list_display = ('titulo', 'categoria', 'setor', 'solicitante',
+                    'data_publicacao', 'status', 'versao', 'oculto',
+                    'exclusao_solicitada')
+    list_filter = ('status', 'categoria', 'setor', 'oculto',
+                   'exclusao_solicitada', 'data_publicacao')
     search_fields = ('titulo', 'descricao')
     list_editable = ('status',)
+
+
+@admin.register(TreinamentoVersaoAnterior)
+class TreinamentoVersaoAnteriorAdmin(admin.ModelAdmin):
+    list_display = ('treinamento', 'versao', 'substituido_por', 'data_substituicao')
+    list_filter = ('data_substituicao',)
+
+
+@admin.register(FerramentaTI)
+class FerramentaTIAdmin(admin.ModelAdmin):
+    list_display = ('nome', 'versao', 'enviado_por', 'data_atualizacao')
+    search_fields = ('nome', 'descricao')
 
 
 @admin.register(PerfilGestor)
@@ -130,6 +162,18 @@ class PerfilGestorAdmin(admin.ModelAdmin):
     list_filter = ('setor',)
     search_fields = ('user__username', 'user__first_name', 'setor__nome')
     autocomplete_fields = ('setor',)
+
+
+@admin.register(PaginaSobre)
+class PaginaSobreAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'atualizado_por', 'atualizado_em')
+
+    def has_add_permission(self, request):
+        # Registro único — só é editado, nunca criado outro pela mão do admin.
+        return not PaginaSobre.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Notificacao)
@@ -141,11 +185,11 @@ class NotificacaoAdmin(admin.ModelAdmin):
 
 @admin.register(MensagemOuvidoria)
 class MensagemOuvidoriaAdmin(admin.ModelAdmin):
-    list_display = ('tipologia', 'setor_relacionado', 'prioridade', 'data_envio')
+    list_display = ('tipologia', 'setor_relacionado', 'prioridade', 'email', 'data_envio')
     list_filter = ('tipologia', 'prioridade', 'setor_relacionado', 'data_envio')
-    search_fields = ('mensagem',)
+    search_fields = ('mensagem', 'email')
     readonly_fields = ('tipologia', 'setor_relacionado', 'prioridade',
-                       'mensagem', 'data_envio')
+                       'email', 'mensagem', 'data_envio')
     date_hierarchy = 'data_envio'
 
     def has_add_permission(self, request):

@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}Ferramentas de TI — Intranet HNSA{% endblock %}
+
+{% block content %}
+<div class="container-xl px-4 py-4">
+  <div class="d-flex align-items-center gap-2 mb-1">
+    <i class="bi bi-hdd-network" style="color:var(--color-accent-700);font-size:22px"></i>
+    <h1 class="section-title mb-0" style="font-size:24px">Ferramentas de TI</h1>
+    <span class="badge badge-neutro">Acesso restrito à equipe de TI</span>
+  </div>
+  <p class="text-muted mb-4" style="font-size:13px">
+    Instaladores e programas de uso interno da equipe de TI.
+  </p>
+
+  <div class="row g-4 align-items-start">
+    <div class="col-lg-7">
+      <div class="intra-card elev-sm p-0 overflow-hidden">
+        <div class="intra-card-header">
+          <i class="bi bi-download"></i>
+          <span>Disponíveis para download ({{ ferramentas|length }})</span>
+        </div>
+        <div class="birthday-list" style="max-height:none">
+          {% for ferramenta in ferramentas %}
+          <div class="birthday-row">
+            <span class="birthday-avatar"><i class="bi bi-file-earmark-zip"></i></span>
+            <div class="flex-grow-1" style="min-width:0">
+              <div class="birthday-name">
+                {{ ferramenta.nome }}
+                {% if ferramenta.versao %}<span class="badge badge-neutro">{{ ferramenta.versao }}</span>{% endif %}
+              </div>
+              <div class="birthday-dept">
+                {% if ferramenta.descricao %}{{ ferramenta.descricao }} · {% endif %}
+                Atualizado {{ ferramenta.data_atualizacao|date:"d/m/Y" }}
+                {% if ferramenta.enviado_por %} por {{ ferramenta.enviado_por.get_full_name|default:ferramenta.enviado_por.get_username }}{% endif %}
+              </div>
+            </div>
+            <a href="{{ ferramenta.arquivo.url }}" class="btn btn-intra-secondary btn-sm" download>
+              <i class="bi bi-download"></i> Baixar
+            </a>
+          </div>
+          {% empty %}
+          <p class="empty-note">Nenhuma ferramenta publicada ainda.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="intra-card elev-sm gestor-card">
+        <h2 class="gestor-card-title">Publicar nova ferramenta</h2>
+        <form method="post" action="{% url 'core:ti_enviar_ferramenta' %}" enctype="multipart/form-data" class="d-flex flex-column gap-3">
+          {% csrf_token %}
+          {% include 'core/_form_campos.html' with form=form_ferramenta %}
+          <button type="submit" class="btn btn-intra-primary align-self-start">
+            Publicar <i class="bi bi-upload"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

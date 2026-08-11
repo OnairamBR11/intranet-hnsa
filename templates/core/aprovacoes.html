@@ -78,6 +78,24 @@
     </div>
     {% endif %}
 
+    {% if fotos_equipe_pendentes %}
+    <div class="intra-card elev-sm" style="gap:10px">
+      <h2 class="gestor-card-title"><i class="bi bi-images me-1"></i>Fotos da Equipe ({{ fotos_equipe_pendentes|length }})</h2>
+      {% for item in fotos_equipe_pendentes %}
+      <div class="aprovacao-item">
+        <div class="flex-grow-1" style="min-width:0">
+          <div class="mural-nome">{{ item.legenda|default:'Sem legenda' }}</div>
+          <div class="mural-horario">
+            Enviado por {{ item.enviado_por|default:'—' }}
+            · <a href="{{ item.imagem.url }}" target="_blank" rel="noopener">ver foto</a>
+          </div>
+        </div>
+        {% include 'core/_botoes_aprovacao.html' with tipo='foto_equipe' pk=item.pk %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     {% if documentos_pendentes %}
     <div class="intra-card elev-sm" style="gap:10px">
       <h2 class="gestor-card-title"><i class="bi bi-file-earmark-text me-1"></i>Documentos ({{ documentos_pendentes|length }})</h2>
@@ -121,6 +139,7 @@
       <div class="aprovacao-item">
         <div class="flex-grow-1" style="min-width:0">
           <div class="mural-nome">{{ item.titulo }}
+            <span class="badge badge-neutro">{{ item.get_categoria_display }}</span>
             {% if item.setor %}<span class="badge badge-neutro">{{ item.setor.nome }}</span>{% endif %}
           </div>
           <div class="mural-horario">
@@ -129,6 +148,42 @@
           </div>
         </div>
         {% include 'core/_botoes_aprovacao.html' with tipo='treinamento' pk=item.pk %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if documentos_exclusao_pendente %}
+    <div class="intra-card elev-sm" style="gap:10px">
+      <h2 class="gestor-card-title"><i class="bi bi-trash me-1"></i>Exclusão de Documentos ({{ documentos_exclusao_pendente|length }})</h2>
+      {% for item in documentos_exclusao_pendente %}
+      <div class="aprovacao-item">
+        <div class="flex-grow-1" style="min-width:0">
+          <div class="mural-nome">{{ item.titulo }} <span class="badge badge-neutro">{{ item.get_categoria_display }}</span></div>
+          <div class="mural-horario">
+            Solicitado por {{ item.exclusao_solicitada_por|default:'—' }}
+            · <a href="{{ item.arquivo.url }}" target="_blank" rel="noopener">abrir arquivo</a>
+          </div>
+        </div>
+        {% include 'core/_botoes_aprovacao.html' with tipo='documento_exclusao' pk=item.pk rotulo_aprovar='Aprovar exclusão' rotulo_reprovar='Manter documento' %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if treinamentos_exclusao_pendente %}
+    <div class="intra-card elev-sm" style="gap:10px">
+      <h2 class="gestor-card-title"><i class="bi bi-trash me-1"></i>Exclusão de Treinamentos ({{ treinamentos_exclusao_pendente|length }})</h2>
+      {% for item in treinamentos_exclusao_pendente %}
+      <div class="aprovacao-item">
+        <div class="flex-grow-1" style="min-width:0">
+          <div class="mural-nome">{{ item.titulo }} <span class="badge badge-neutro">{{ item.get_categoria_display }}</span></div>
+          <div class="mural-horario">
+            Solicitado por {{ item.exclusao_solicitada_por|default:'—' }}
+            · <a href="{{ item.arquivo.url }}" target="_blank" rel="noopener">assistir vídeo</a>
+          </div>
+        </div>
+        {% include 'core/_botoes_aprovacao.html' with tipo='treinamento_exclusao' pk=item.pk rotulo_aprovar='Aprovar exclusão' rotulo_reprovar='Manter treinamento' %}
       </div>
       {% endfor %}
     </div>

@@ -164,6 +164,47 @@
         </a>
       </section>
 
+      <!-- Carrossel de fotos da equipe -->
+      {% if fotos_equipe %}
+      <section id="fotos-equipe" class="intra-card elev-sm p-0 overflow-hidden">
+        <div class="intra-card-header">
+          <i class="bi bi-images"></i>
+          <span>Nossa Equipe</span>
+        </div>
+        <div id="carouselEquipe" class="carousel slide equipe-carousel" data-bs-ride="carousel" data-bs-interval="4500">
+          <div class="carousel-indicators">
+            {% for foto in fotos_equipe %}
+            <button type="button" data-bs-target="#carouselEquipe" data-bs-slide-to="{{ forloop.counter0 }}"
+                    {% if forloop.first %}class="active" aria-current="true"{% endif %}
+                    aria-label="Foto {{ forloop.counter }}"></button>
+            {% endfor %}
+          </div>
+          <div class="carousel-inner">
+            {% for foto in fotos_equipe %}
+            <div class="carousel-item {% if forloop.first %}active{% endif %}">
+              <img src="{{ foto.imagem.url }}" alt="{{ foto.legenda|default:'Foto da equipe' }}">
+              {% if foto.legenda %}
+              <div class="carousel-caption">
+                <span>{{ foto.legenda }}</span>
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% if fotos_equipe|length > 1 %}
+          <button class="carousel-control-prev" type="button" data-bs-target="#carouselEquipe" data-bs-slide="prev">
+            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+            <span class="visually-hidden">Anterior</span>
+          </button>
+          <button class="carousel-control-next" type="button" data-bs-target="#carouselEquipe" data-bs-slide="next">
+            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+            <span class="visually-hidden">Próximo</span>
+          </button>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+
       <!-- Chamada para sugestões -->
       <section class="intra-card elev-sm suggestion-card">
         <span class="suggestion-icon"><i class="bi bi-lightbulb"></i></span>

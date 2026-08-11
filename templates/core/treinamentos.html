@@ -9,27 +9,21 @@
     <h1 class="section-title mb-0" style="font-size:24px">Bibliotecas de Treinamento</h1>
   </div>
   <p class="text-muted mb-4" style="font-size:13px">
-    Escolha um setor para assistir aos vídeos de capacitação daquela área.
+    Escolha uma biblioteca para assistir aos vídeos de capacitação daquela área.
   </p>
 
   {% if bibliotecas %}
   <div class="bibliotecas-grid">
-    {% for setor in bibliotecas %}
-    <a href="{% url 'core:treinamentos_setor' setor.pk %}" class="biblioteca-card elev-sm">
+    {% for bib in bibliotecas %}
+    <a href="{% url 'core:treinamentos_categoria' bib.valor %}" class="biblioteca-card elev-sm">
       <div class="biblioteca-thumb">
-        {% if setor.thumbnail %}
-          <img src="{{ setor.thumbnail.url }}" alt="Treinamentos de {{ setor.nome }}" loading="lazy">
-        {% elif setor.foto_equipe %}
-          <img src="{{ setor.foto_equipe.url }}" alt="Treinamentos de {{ setor.nome }}" loading="lazy">
-        {% else %}
-          <div class="biblioteca-thumb-placeholder"><i class="bi bi-play-circle"></i></div>
-        {% endif %}
+        <span class="thumb-rotulo">{{ bib.rotulo }}</span>
         <span class="biblioteca-contador">
-          <i class="bi bi-camera-video"></i> {{ setor.total_videos }} vídeo{{ setor.total_videos|pluralize }}
+          <i class="bi bi-camera-video"></i> {{ bib.total }} vídeo{{ bib.total|pluralize }}
         </span>
       </div>
       <div class="biblioteca-nome">
-        {{ setor.nome }}
+        {{ bib.rotulo }}
         <i class="bi bi-arrow-right"></i>
       </div>
     </a>
